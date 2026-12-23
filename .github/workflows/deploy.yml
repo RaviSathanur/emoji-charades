@@ -14,11 +14,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-        with:
-          # Fetch the branch ref, not the commit SHA: checkout's default SHA fetch
-          # fails on this repo ("couldn't find remote ref <sha>").
-          ref: ${{ github.ref }}
+      # This repo uses SHA-256 object IDs, which actions/checkout cannot fetch
+      # ("mismatched algorithms: client sha1; server sha256"). Fetch manually instead.
+      - name: Fetch sources
+        shell: bash
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch --no-tags --depth=1 origin "${{ github.ref }}"
+          git checkout FETCH_HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: 24
