@@ -67,16 +67,38 @@ async function connect() {
   return { Au, D, auth: Au.getAuth(app), db: D.getDatabase(app) };
 }
 let connection: ReturnType<typeof connect> | undefined;
-const fb = () => (connection ??= connect());
+const fb = () => {
+  connection ??= connect().catch(e => { connection = undefined; throw e; });
+  return connection;
+};
 const emailKey = (e: string) => e.toLowerCase().replace(/\./g, ",");
+
+/** Phones/tablets (Safari especially) block sign-in popups, so they use a redirect instead. */
+export const preferRedirectSignIn = () =>
+  /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
 const firebase: Transport = {
   mode: "firebase",
   async hostSignIn() {
     const { Au, D, auth, db } = await fb();
+    await Au.getRedirectResult(auth).catch(() => null); // finish a sign-in that came back from Google
     await auth.authStateReady();
     let user = auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser : null;
-    user ??= (await Au.signInWithPopup(auth, new Au.GoogleAuthProvider())).user;
+    if (!user) {
+      const provider = new Au.GoogleAuthProvider();
+      const redirect = async () => {
+        await Au.signInWithRedirect(auth, provider);
+        throw new Error("Redirecting to Google to sign in…");
+      };
+      if (preferRedirectSignIn()) await redirect();
+      try {
+        user = (await Au.signInWithPopup(auth, provider)).user;
+      } catch (e) {
+        const code = (e as { code?: string }).code ?? "";
+        if (code === "auth/popup-blocked" || code === "auth/cancelled-popup-request") await redirect();
+        throw e;
+      }
+    }
     const email = user.email ?? "";
     const ok = await D.get(D.ref(db, "allowedHosts/" + emailKey(email))).then(s => s.val() === true).catch(() => false);
     if (!ok) { await Au.signOut(auth); throw new Error("This Google account is not an authorised host."); }
@@ -125,3 +147,7 @@ const firebase: Transport = {
 };
 
 export const transport: Transport = FIREBASE_CONFIG.apiKey ? firebase : local;
+
+// Start loading Firebase right away, so tapping "Sign in" opens the popup immediately
+// (Safari blocks popups that are not tied to a fresh tap).
+if (transport.mode === "firebase") void fb().catch(() => {});
