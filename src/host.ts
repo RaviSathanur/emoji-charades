@@ -23,11 +23,17 @@ export async function startHost(movies: Movie[], transport: Transport) {
 
   // ---------- session + sharing ----------
   const link = input("shareUrl");
-  link.value = joinLink(location.href, session.pin);
   link.onclick = () => link.select();
-  $("pin").textContent = session.pin;
   $("joinUrl").textContent = siteUrl(location.href);
   $("modeTag").textContent = transport.mode === "firebase" ? "secure online mode" : "local dev mode (same browser only)";
+  function showSession() {
+    link.value = joinLink(location.href, session.pin);
+    $("pin").textContent = session.pin;
+    $("shareMsg").textContent = "";
+  }
+  function wireSession() {
+    session.onPlayers(list => { players = list; renderPlayers(); });
+  }
   button("copyLinkBtn").onclick = async () => {
     const ok = await copyFrom(link);
     $("shareMsg").textContent = ok ? "✅ Link copied!" : "Copying is blocked here. The link is selected: press Ctrl+C.";
@@ -36,7 +42,29 @@ export async function startHost(movies: Movie[], transport: Transport) {
     window.open(tinyUrlPage(link.value), "_blank", "noopener");
     $("shareMsg").textContent = "The short link opens in a new tab. Copy it from there.";
   };
+  // Fresh game, new code — replaces the old session in place, so no reload and no sign-in again.
+  const createBtn = button("createGameBtn");
+  createBtn.onclick = async () => {
+    const prompt = !engine.active && !players.length
+      ? "Start a brand-new game with a new code?"
+      : "Start a brand-new game with a new code? The current game ends and players in the current lobby are disconnected.";
+    if (!confirm(prompt)) return;
+    createBtn.disabled = true;
+    const old = session;
+    try { session = await transport.host(); }
+    catch (e) {
+      $("shareMsg").textContent = "Could not create a new game: " + errorText(e, "unknown error");
+      createBtn.disabled = false;
+      return;
+    }
+    players = []; builtFor = "";
+    engine.reset(); // back to setup; publishes the lobby state to the new room
+    wireSession(); showSession(); renderPlayers(); publish();
+    try { await old.close(); } catch { /* the old room may already be gone */ }
+    createBtn.disabled = false;
+  };
   window.addEventListener("beforeunload", () => void session.close());
+  showSession();
 
   function renderPlayers() {
     const s = engine.snap();
@@ -155,6 +183,6 @@ export async function startHost(movies: Movie[], transport: Transport) {
     }
   }
 
-  session.onPlayers(list => { players = list; renderPlayers(); });
+  wireSession();
   renderTeams(); updateWarn(); render(engine.snap()); publish();
 }

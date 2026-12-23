@@ -11,15 +11,28 @@ const click = (id: string) => el(id).click();
 const clipboard = (writeText: (s: string) => Promise<void>) =>
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
 let published: PublicState[];
+let hostCalls = 0;
+let closed: string[] = [];
 
 beforeEach(async () => {
   loadPage("host.html");
   published = [];
+  hostCalls = 0;
+  closed = [];
+  const pins = ["AB23", "CD45", "EF67"];
   const transport: Transport = {
     mode: "firebase",
     hostSignIn: async () => "", catalog: async () => movies,
     player: async () => { throw new Error("unused"); },
-    host: async () => ({ pin: "AB23", publish: s => { published.push(s); }, onPlayers: cb => cb([{ id: "1", name: "<b>Zed</b>", team: 0 }]), close() {} }),
+    host: async () => {
+      const pin = pins[hostCalls++]!;
+      return {
+        pin,
+        publish: s => { published.push(s); },
+        onPlayers: cb => cb(pin === "AB23" ? [{ id: "1", name: "<b>Zed</b>", team: 0 }] : []),
+        close: () => { closed.push(pin); },
+      };
+    },
   };
   await startHost(movies, transport);
 });
@@ -53,4 +66,20 @@ it("runs a round and escapes player names", () => {
   el("teamBtns").querySelector("button")!.click();
   expect(el("resultMsg").textContent).toContain("Team Masala +6");
   expect(published.at(-1)).toMatchObject({ phase: "result", winner: 0, hints: [] });
+});
+
+it("creates a fresh game with a new code, without signing in again", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+  click("createGameBtn");
+  expect(hostCalls).toBe(1); // cancelled: still in the first lobby
+  click("start"); click("startBtn");
+  click("createGameBtn");
+  await vi.waitFor(() => expect(el("pin").textContent).toBe("CD45"));
+  expect(hostCalls).toBe(2);
+  expect(closed).toEqual(["AB23"]);
+  expect(el<HTMLInputElement>("shareUrl").value).toBe("https://example.github.io/emoji-charades/?pin=CD45");
+  expect(el("setup").classList.contains("hidden")).toBe(false);
+  expect(el("panel").classList.contains("hidden")).toBe(true);
+  expect(published.at(-1)).toMatchObject({ phase: "idle" });
+  confirm.mockRestore();
 });

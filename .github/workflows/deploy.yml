@@ -15,6 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Fetch the branch ref, not the commit SHA: checkout's default SHA fetch
+          # fails on this repo ("couldn't find remote ref <sha>").
+          ref: ${{ github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
