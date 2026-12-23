@@ -64,8 +64,11 @@ export const local: Transport = {
 async function connect() {
   const [A, Au, D] = await Promise.all([import("firebase/app"), import("firebase/auth"), import("firebase/database")]);
   const app = A.initializeApp(FIREBASE_CONFIG);
-  return { Au, D, auth: Au.getAuth(app), db: D.getDatabase(app) };
+  const c = { Au, D, auth: Au.getAuth(app), db: D.getDatabase(app) };
+  ready = c;
+  return c;
 }
+let ready: Awaited<ReturnType<typeof connect>> | null = null;
 let connection: ReturnType<typeof connect> | undefined;
 const fb = () => {
   connection ??= connect().catch(e => { connection = undefined; throw e; });
@@ -73,37 +76,58 @@ const fb = () => {
 };
 const emailKey = (e: string) => e.toLowerCase().replace(/\./g, ",");
 
-/** Phones/tablets (Safari especially) block sign-in popups, so they use a redirect instead. */
-export const preferRedirectSignIn = () =>
-  /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+async function verifyHost(c: Awaited<ReturnType<typeof connect>>, email: string) {
+  const ok = await c.D.get(c.D.ref(c.db, "allowedHosts/" + emailKey(email))).then(s => s.val() === true).catch(() => false);
+  if (!ok) { await c.Au.signOut(c.auth); throw new Error("This Google account is not an authorised host."); }
+  return email;
+}
 
 const firebase: Transport = {
   mode: "firebase",
-  async hostSignIn() {
-    const { Au, D, auth, db } = await fb();
-    await Au.getRedirectResult(auth).catch(() => null); // finish a sign-in that came back from Google
-    await auth.authStateReady();
-    let user = auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser : null;
-    if (!user) {
-      const provider = new Au.GoogleAuthProvider();
+  async resumeHostSignIn() {
+    const c = await fb();
+    await c.Au.getRedirectResult(c.auth).catch(() => null);
+    await c.auth.authStateReady();
+    const user = c.auth.currentUser && !c.auth.currentUser.isAnonymous ? c.auth.currentUser : null;
+    return user ? verifyHost(c, user.email ?? "") : null;
+  },
+  hostSignIn() {
+    // Call signInWithPopup synchronously when Firebase is already loaded so Safari keeps the tap gesture.
+    if (ready) {
+      const c = ready;
+      const existing = c.auth.currentUser && !c.auth.currentUser.isAnonymous ? c.auth.currentUser : null;
+      if (existing) return verifyHost(c, existing.email ?? "");
+      const provider = new c.Au.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
-      const redirect = async () => {
-        await Au.signInWithRedirect(auth, provider);
-        throw new Error("Redirecting to Google to sign in…");
-      };
-      if (preferRedirectSignIn()) await redirect();
+      return c.Au.signInWithPopup(c.auth, provider).then(
+        r => verifyHost(c, r.user.email ?? ""),
+        async e => {
+          const code = (e as { code?: string }).code ?? "";
+          if (code === "auth/popup-blocked" || code === "auth/cancelled-popup-request") {
+            await c.Au.signInWithRedirect(c.auth, provider);
+            throw new Error("Redirecting to Google to sign in…");
+          }
+          throw e;
+        },
+      );
+    }
+    return fb().then(async c => {
+      await c.auth.authStateReady();
+      const existing = c.auth.currentUser && !c.auth.currentUser.isAnonymous ? c.auth.currentUser : null;
+      if (existing) return verifyHost(c, existing.email ?? "");
+      const provider = new c.Au.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
       try {
-        user = (await Au.signInWithPopup(auth, provider)).user;
+        return await verifyHost(c, (await c.Au.signInWithPopup(c.auth, provider)).user.email ?? "");
       } catch (e) {
         const code = (e as { code?: string }).code ?? "";
-        if (code === "auth/popup-blocked" || code === "auth/cancelled-popup-request") await redirect();
+        if (code === "auth/popup-blocked" || code === "auth/cancelled-popup-request") {
+          await c.Au.signInWithRedirect(c.auth, provider);
+          throw new Error("Redirecting to Google to sign in…");
+        }
         throw e;
       }
-    }
-    const email = user.email ?? "";
-    const ok = await D.get(D.ref(db, "allowedHosts/" + emailKey(email))).then(s => s.val() === true).catch(() => false);
-    if (!ok) { await Au.signOut(auth); throw new Error("This Google account is not an authorised host."); }
-    return email;
+    });
   },
   async catalog() { // readable by allow-listed hosts only (database.rules.json)
     const { D, db } = await fb();

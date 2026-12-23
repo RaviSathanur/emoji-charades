@@ -31,6 +31,13 @@ function firebaseGate() {
     catch (e) { say(errorText(e, "Sign-in failed.")); }
     finally { btn.disabled = false; }
   };
+  // Resume automatically if already signed in or returning from a Google redirect.
+  void (async () => {
+    try {
+      const email = await transport.resumeHostSignIn?.();
+      if (email) await unlock();
+    } catch (e) { say(errorText(e, "Sign-in failed.")); }
+  })();
 }
 
 function hash(text: string) { // cyrb53 (works on plain http too)

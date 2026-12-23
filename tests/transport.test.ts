@@ -64,16 +64,17 @@ describe("host sign-in", () => {
     expect(fake.redirect).toHaveBeenCalledTimes(1);
   });
 
-  it("uses a redirect straight away on iPhone (no popup)", async () => {
+  it("uses a popup on iPhone too (synchronously, so Safari allows it)", async () => {
     setUA(IPHONE);
-    await expect(transport.hostSignIn()).rejects.toThrow(/redirecting/i);
-    expect(fake.popup).not.toHaveBeenCalled();
-    expect(fake.redirect).toHaveBeenCalledTimes(1);
+    fake.popup.mockResolvedValue({ user: { email: "host@example.com" } });
+    await expect(transport.hostSignIn()).resolves.toBe("host@example.com");
+    expect(fake.popup).toHaveBeenCalledTimes(1);
+    expect(fake.redirect).not.toHaveBeenCalled();
   });
 
-  it("reuses the signed-in account when returning from Google", async () => {
+  it("resumes an existing or redirect sign-in on page load", async () => {
     fake.user = { email: "host@example.com", isAnonymous: false, uid: "u1" };
-    await expect(transport.hostSignIn()).resolves.toBe("host@example.com");
+    await expect(transport.resumeHostSignIn?.()).resolves.toBe("host@example.com");
     expect(fake.popup).not.toHaveBeenCalled();
     expect(fake.redirect).not.toHaveBeenCalled();
   });

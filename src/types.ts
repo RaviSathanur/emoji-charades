@@ -104,6 +104,7 @@ export interface PlayerSession {
 export interface Transport {
   mode: "local" | "firebase";
   hostSignIn(): Promise<string>;
+  resumeHostSignIn?(): Promise<string | null>;
   catalog(): Promise<Movie[]>;
   host(): Promise<HostSession>;
   player(pin: string): Promise<PlayerSession>;
