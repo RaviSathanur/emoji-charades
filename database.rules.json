@@ -1,0 +1,42 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "allowedHosts": {
+      "$key": {
+        ".read": "auth != null && auth.token.email_verified === true && $key === auth.token.email.toLowerCase().replace('.', ',')"
+      }
+    },
+
+    "catalog": {
+      ".read": "auth != null && auth.token.email_verified === true && root.child('allowedHosts').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true"
+    },
+
+    "games": {
+      "$pin": {
+        ".validate": "$pin.matches(/^[A-HJ-NP-Z2-9]{4}$/)",
+        ".write": "auth != null && !newData.exists() && data.child('hostUid').val() === auth.uid",
+
+        "hostUid": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((!data.exists() && auth.token.email_verified === true && root.child('allowedHosts').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true) || data.val() === auth.uid)",
+          ".validate": "newData.isString() && newData.val() === auth.uid"
+        },
+
+        "pub": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('games').child($pin).child('hostUid').val() === auth.uid"
+        },
+
+        "players": {
+          ".read": "auth != null && root.child('games').child($pin).child('hostUid').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('games').child($pin).child('hostUid').exists()",
+            ".validate": "newData.hasChildren(['name', 'team']) && newData.child('name').isString() && newData.child('name').val().length <= 20 && newData.child('team').isNumber() && newData.child('team').val() >= -1 && newData.child('team').val() <= 3"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emoji Charades – Join</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <!-- JOIN: step 1 PIN -->
+  <section id="joinPin" class="screen active">
+    <h1>🎬 Emoji Charades</h1>
+    <p class="sub">Guess the movie from the emojis!</p>
+    <div class="joinCard">
+      <label>Game code <input id="pin" maxlength="4" placeholder="4 letters/numbers" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.3em;text-align:center"></label>
+      <button id="pinBtn" class="big">Enter</button>
+      <p id="joinMsg" class="warn"></p>
+    </div>
+    <p class="sub small"><a href="host.html">Host a game →</a></p>
+  </section>
+
+  <!-- JOIN: step 2 name + team -->
+  <section id="joinName" class="screen">
+    <h1>Join the game</h1>
+    <div class="joinCard">
+      <label>Your name <input id="nick" maxlength="20" placeholder="Nickname" autocomplete="off"></label>
+      <div id="teamPick" class="teamPick"></div>
+      <button id="joinBtn" class="big">Join</button>
+      <p id="joinMsg2" class="warn"></p>
+    </div>
+  </section>
+
+  <!-- LOBBY (filler until the host starts) -->
+  <section id="lobby" class="screen">
+    <h1>🎬 Emoji Charades</h1>
+    <div class="card lobbyCard">
+      <div id="fillerEmojis" class="emojis"></div>
+      <p class="sub big">Waiting for the host to start the game…</p>
+      <p id="youAre" class="sub"></p>
+      <p id="fillerTip" class="sub"></p>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section id="game" class="screen">
+    <div id="scoreStrip" class="strip"></div>
+    <div id="roundInfo" class="sub"></div>
+    <div class="bar"><div id="barFill"></div></div>
+    <div class="row between"><b id="phaseLabel"></b><b id="timeLeft"></b><b id="ptsNow"></b></div>
+    <div class="card">
+      <div id="emojis" class="emojis"></div>
+      <ol id="hints" class="hints"></ol>
+      <div id="resultBox" class="resultBox"></div>
+    </div>
+  </section>
+
+  <!-- FINAL -->
+  <section id="final" class="screen">
+    <h1>🏆 Final Scores</h1>
+    <h2 id="winner"></h2>
+    <ol id="board" class="list"></ol>
+  </section>
+</main>
+<script src="firebase-config.js"></script>
+<script src="transport.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

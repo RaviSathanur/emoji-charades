@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emoji Charades – Host Panel</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="host">
+<main id="gate" class="hidden">
+  <h1 id="gateTitle">🔒 Host password</h1>
+  <div id="gateFb" class="hidden"><button id="gateGoogle" class="big">Sign in with Google</button></div>
+  <form id="gateForm">
+    <label>Password <input id="gatePw" type="password" autocomplete="current-password" required></label>
+    <label id="gateConfirmRow" class="hidden">Repeat <input id="gatePw2" type="password" autocomplete="new-password"></label>
+    <button id="gateBtn" class="big">Unlock</button>
+  </form>
+  <p id="gateMsg" class="warn"></p>
+  <p id="gateNote" class="sub small"></p>
+</main>
+<main id="app" class="hidden">
+  <h1>🎙️ Host Panel</h1>
+  <div id="pinBar" class="pinBar">
+    <div>Game code <b id="pin" class="pin">····</b></div>
+    <div class="sub small">Players go to <b id="joinUrl"></b> and enter the code · <span id="modeTag"></span></div>
+    <div class="sub small">👥 Joined: <b id="pcount">0</b></div>
+    <div id="roster" class="roster"></div>
+  </div>
+
+  <!-- SETUP (shown when no game is running) -->
+  <section id="setup" class="hidden">
+    <h2>Teams</h2>
+    <div id="teams"></div>
+    <div class="row">
+      <button class="ghost" id="addTeam">＋ Team</button>
+      <button class="ghost" id="delTeam">－ Team</button>
+    </div>
+    <h2>Rules</h2>
+    <label>Seconds per movie
+      <input id="secs" type="number" min="10" max="600" step="5" value="90"></label>
+    <label>Movies per game
+      <select id="rounds"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label>
+    <label class="check"><input id="auto" type="checkbox"> ⏱️ Auto-reveal hints on a timer (off = host gives hints manually)</label>
+    <label class="check"><input id="hard" type="checkbox"> 🔥 Hard mode: emojis revealed one by one</label>
+    <label>Difficulty
+      <select id="diff"><option value="1">Easy only</option><option value="2">Easy + Medium</option><option value="3" selected>All</option></select></label>
+    <h2>Industries</h2>
+    <div id="inds" class="chips"></div>
+    <p id="warn" class="warn"></p>
+    <button id="start" class="big">Start Game</button>
+  </section>
+
+  <!-- RUNNING GAME -->
+  <div id="scoreStrip" class="strip"></div>
+  <div id="panel" class="hidden">
+    <div class="row between"><b id="roundInfo"></b><b id="timeLeft"></b><b id="ptsNow"></b></div>
+    <div class="card small">
+      <div id="emojis" class="emojis"></div>
+      <div class="secret">🤫 Answer (host only)</div>
+      <div id="title" class="answer"></div>
+      <div id="diffTag" class="sub small"></div>
+      <ul id="why" class="why"></ul>
+      <ol id="hints" class="hints"></ol>
+    </div>
+    <div id="ctlReady" class="hidden"><button id="startBtn" class="big">▶ Show emojis &amp; start timer</button></div>
+    <div id="ctlPlay" class="hidden">
+      <p class="sub">Who shouted the right answer first?</p>
+      <div id="teamBtns" class="row wrap"></div>
+      <div class="row">
+        <button class="ghost" id="hintBtn">💡 Give next hint</button>
+        <button class="bad" id="nobodyBtn">🚫 Nobody / Skip</button>
+      </div>
+    </div>
+    <div id="ctlResult" class="hidden"><div id="resultMsg" class="resultBox"></div><button id="nextBtn" class="big">Next ▶</button></div>
+    <div id="ctlFinal" class="hidden"><h2 id="finalMsg"></h2><button id="newGameBtn" class="big">🔁 New game</button></div>
+    <div class="live">
+      <b>Live settings</b>
+      <label>Movie difficulty at least
+        <span><select id="liveMin"><option value="1">Any</option><option value="2">Medium +</option><option value="3">Hard</option></select>
+        <button class="bad small" id="harderBtn">🔺 Harder</button></span></label>
+      <label class="check"><input id="liveAuto" type="checkbox"> ⏱️ Auto-reveal hints on a timer</label>
+      <label class="check"><input id="liveHard" type="checkbox"> 🔥 Hard mode (emojis one by one)</label>
+      <label>Seconds per movie <span><input id="liveSecs" type="number" min="10" max="600" step="5" value="90"> <button class="ghost small" id="applySecs">Set</button></span></label>
+      <p id="liveNote" class="sub small"></p>
+    </div>
+    <button id="endBtn" class="ghost endBtn hidden">End game &amp; back to setup</button>
+  </div>
+</main>
+<script src="firebase-config.js"></script>
+<script src="transport.js"></script>
+<script src="engine.js"></script>
+<script src="gate.js"></script>
+</body>
+</html>
