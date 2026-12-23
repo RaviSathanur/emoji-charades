@@ -1,5 +1,5 @@
 // Builds private/catalog.json (imported into Firebase at /catalog) from private/movies.js + private/whys.js.
-// Run from the project folder:  node tools/build-catalog.js
+// Run from the project folder:  node tools/build-catalog.cjs
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const dir = path.join(__dirname, "..", "private");
 const read = f => fs.readFileSync(path.join(dir, f), "utf8");

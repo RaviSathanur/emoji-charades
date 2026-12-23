@@ -1,2 +1,4 @@
 # Movie answers and notes: never publish. They live in Firebase under /catalog (allow-listed hosts only).
 /private/
+node_modules/
+dist/

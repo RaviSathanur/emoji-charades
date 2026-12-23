@@ -1,0 +1,81 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createEngine, maskTitle } from "../src/engine";
+import type { GameConfig, HostState, PublicGame } from "../src/types";
+import { movies } from "./fixtures";
+
+const start = (cfg: Partial<GameConfig> = {}) => {
+  const e = createEngine(movies);
+  e.newGame({ names: ["A", "B"], secs: 60, rounds: 2, diff: 3, inds: ["Bollywood", "Hollywood"], ...cfg });
+  return { e, pub: () => e.pub() as PublicGame, snap: () => e.snap() as HostState };
+};
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+describe("ending a round", () => {
+  it("a correct guess shows the title but no further hints", () => {
+    const { e, pub } = start();
+    e.startRound(); e.nextHint(); e.award(1);
+    expect(pub().hints).toHaveLength(1);
+    expect(pub().title).toMatch(/^Sample Film/);
+    expect(pub()).toMatchObject({ winner: 1, won: 5, scores: [0, 5] });
+  });
+  it("nobody guessing reveals every hint", () => {
+    const { e, pub } = start();
+    e.startRound(); e.nobody();
+    expect(pub().hints).toHaveLength(6);
+    expect(pub()).toMatchObject({ winner: -1, won: 0 });
+  });
+  it("times out with no points", () => {
+    const { e, pub } = start();
+    e.startRound(); vi.advanceTimersByTime(60_000);
+    expect(pub()).toMatchObject({ phase: "result", winner: -1, scores: [0, 0] });
+  });
+  it("cannot award the same round twice", () => {
+    const { e, pub } = start();
+    e.startRound(); e.award(0); e.award(0);
+    expect(pub().scores).toEqual([6, 0]);
+  });
+});
+
+describe("what players can see", () => {
+  it("never contains the answer before the result", () => {
+    const { e, pub, snap } = start();
+    const title = snap().title;
+    expect(JSON.stringify(pub())).not.toContain(title);
+    expect(pub().emojis).toEqual([]);
+    e.startRound();
+    for (let i = 0; i < 10; i++) { e.nextHint(); expect(JSON.stringify(pub())).not.toContain(title); }
+    expect(pub().hints).toHaveLength(5);
+  });
+  it("hard mode reveals emojis one at a time", () => {
+    const { e, pub } = start({ hard: true });
+    e.startRound();
+    expect(pub().emojis).toHaveLength(1);
+    e.nextHint();
+    expect(pub().emojis).toHaveLength(2);
+    expect(pub().hints).toEqual([]);
+  });
+  it("masks the first letter of each word", () => expect(maskTitle("Abcd 12")).toBe("_ _ C _   1 2"));
+});
+
+describe("game flow", () => {
+  it("does not repeat movies and finishes after the last round", () => {
+    const { e, pub, snap } = start({ rounds: 12 });
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i++) { seen.add(snap().title); e.startRound(); e.award(0); e.next(); }
+    expect(seen.size).toBe(12);
+    expect(pub().phase).toBe("final");
+  });
+  it("auto mode gives hints on a schedule", () => {
+    const { e, pub } = start({ auto: true });
+    e.startRound(); vi.advanceTimersByTime(20_000);
+    expect(pub().hints).toHaveLength(2);
+  });
+  it("raising the difficulty swaps an unstarted movie", () => {
+    const { e, snap } = start({ diff: 1 });
+    e.applySettings({ minDiff: 3 });
+    expect(snap().cardDiff).toBe(3);
+  });
+  it("does not start without enough movies", () => expect(start({ rounds: 50 }).e.active).toBe(false));
+});

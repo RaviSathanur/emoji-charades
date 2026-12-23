@@ -1,7 +1,7 @@
 // Paste your Firebase WEB config here (Firebase console > Project settings > Your apps > Web app).
 // Leave it empty ({}) to run in LOCAL DEV mode (same browser only, light password gate).
 // These values are safe to publish: security comes from database.rules.json, not from hiding this.
-window.FIREBASE_CONFIG = {
+export const FIREBASE_CONFIG: Record<string, string> = {
   // apiKey: "...",
   // authDomain: "your-project.firebaseapp.com",
   // databaseURL: "https://your-project-default-rtdb.firebaseio.com",

@@ -10,7 +10,7 @@ only **allow-listed Google accounts** can host; players join with a **4-characte
 
 ## 2. Register the web app and copy the config
 1. Project overview → **</> Web** → register an app (no hosting needed).
-2. Copy the `firebaseConfig` values into `firebase-config.js` (apiKey, authDomain, databaseURL, projectId, appId).
+2. Copy the `firebaseConfig` values into `src/firebase-config.ts` (apiKey, authDomain, databaseURL, projectId, appId).
    These are public identifiers, safe to publish. Security comes from the rules in step 4.
 
 ## 3. Turn on sign-in methods
@@ -20,7 +20,7 @@ Build → **Authentication** → Get started → Sign-in method:
 
 ## 4. Create the database and paste the rules
 1. Build → **Realtime Database** → Create database → pick a region → start in **locked mode**.
-   If `databaseURL` is not shown in the config, copy it from the top of the Data tab into `firebase-config.js`.
+   If `databaseURL` is not shown in the config, copy it from the top of the Data tab into `src/firebase-config.ts`.
 2. **Rules** tab → replace everything with the contents of `database.rules.json` → **Publish**.
 
 ## 5. Add yourself as an authorised host
@@ -33,7 +33,7 @@ Add one child per host. Only you (the project owner, via the console) can edit t
 
 ## 5b. Import the movie list (host-only)
 The movies and notes are not in the repo. They live in `private/` (gitignored) and in the database under `/catalog`.
-1. Run `node tools/build-catalog.js` to create `private/catalog.json`.
+1. Run `node tools/build-catalog.cjs` to create `private/catalog.json`.
 2. Realtime Database → **Data** tab → add a child of the root named `catalog` with value `true` (first time only).
 3. Click `catalog` so that it is the node being viewed, then **⋮ → Import JSON** → choose `private/catalog.json`.
    **Do not import at the root:** an import replaces everything under the current node, including `allowedHosts`.
@@ -46,13 +46,13 @@ Authentication → Settings → **Authorized domains** → Add `YOUR-GITHUB-USER
 (`localhost` is already allowed for testing).
 
 ## 7. Publish on GitHub Pages
-1. Create a new public repo on your GitHub account, e.g. `emoji-charades`.
-2. Upload the project files (`index.html`, `host.html`, `*.js`, `style.css`, `database.rules.json`, this file).
-   Do **not** upload the `private/` folder: it contains all the answers.
-   Do **not** upload any IMDb data files (licence is non-commercial, and the game doesn't need them).
-3. Repo **Settings → Pages** → Source: *Deploy from a branch* → `main` / root → Save.
-4. After a minute the site is at `https://YOUR-GITHUB-USERNAME.github.io/emoji-charades/`.
+1. Repo **Settings -> Pages -> Source: GitHub Actions** (one time only).
+2. Push to `main`. The workflow type-checks, tests, builds and then publishes; a failing test stops the deploy.
+3. Never commit the `private/` folder (it is gitignored): it contains all the answers.
 
+## Working on the code
+- `npm install` once, then `npm run dev` (local site), `npm test`, `npm run build`, `npm run catalog`.
+- The page footer shows the live version and commit. Bump it with `npm version patch --no-git-tag-version` before a release.
 ## 8. Run a game
 - Host: open `/host.html` → **Sign in with Google** → a **Game code** appears. Keep this tab open and in the foreground
   (browsers slow timers in hidden tabs).

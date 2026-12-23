@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Emoji Charades – Host Panel</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="./src/style.css">
 </head>
 <body class="host">
 <main id="gate" class="hidden">
@@ -92,9 +92,10 @@
     <button id="endBtn" class="ghost endBtn hidden">End game &amp; back to setup</button>
   </div>
 </main>
-<script src="firebase-config.js"></script>
-<script src="transport.js"></script>
-<script src="engine.js"></script>
-<script src="gate.js"></script>
+
+
+
+<footer id="version" class="version"></footer>
+<script type="module" src="./src/gate.ts"></script>
 </body>
 </html>

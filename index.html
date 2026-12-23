@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Emoji Charades – Join</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
 <main>
@@ -71,8 +71,9 @@
     <ol id="board" class="list"></ol>
   </section>
 </main>
-<script src="firebase-config.js"></script>
-<script src="transport.js"></script>
-<script src="game.js"></script>
+<footer id="version" class="version"></footer>
+
+
+<script type="module" src="./src/game.ts"></script>
 </body>
 </html>
