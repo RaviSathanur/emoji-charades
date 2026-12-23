@@ -17,7 +17,39 @@
   try { game = await ECTransport.host(); }
   catch (e) { $("pinBar").textContent = "Could not start a session: " + e.message; return; }
   $("pin").textContent = game.pin;
-  $("joinUrl").textContent = location.origin + location.pathname.replace(/host\.html$/, "") + "index.html";
+  const baseUrl = location.origin + location.pathname.replace(/host\.html$/, "");
+  const shareUrl = baseUrl + "?pin=" + game.pin;
+  $("joinUrl").textContent = baseUrl;
+  $("shareUrl").value = shareUrl;
+  $("shareUrl").onclick = () => $("shareUrl").select();
+  const copyText = async text => {
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch (e) { $("shareUrl").select(); return document.execCommand && document.execCommand("copy"); }
+  };
+  $("copyLinkBtn").onclick = async () => {
+    const ok = await copyText($("shareUrl").value);
+    $("shareMsg").textContent = ok ? "✅ Link copied!" : "Select and copy the link above.";
+    setTimeout(() => { if ($("shareMsg").textContent === "✅ Link copied!") $("shareMsg").textContent = ""; }, 2500);
+  };
+  $("tinyBtn").onclick = async () => {
+    if (!/^https?:\/\//i.test(shareUrl) || /localhost|127\.0\.0\.1/.test(location.hostname)) {
+      $("shareMsg").textContent = "TinyURL works on the live GitHub Pages URL (not localhost).";
+      return;
+    }
+    $("tinyBtn").disabled = true;
+    $("shareMsg").textContent = "Creating TinyURL…";
+    try {
+      const r = await fetch("https://tinyurl.com/api-create.php?url=" + encodeURIComponent(shareUrl));
+      const short = (await r.text()).trim();
+      if (!r.ok || !/^https?:\/\//i.test(short)) throw new Error("TinyURL failed");
+      $("shareUrl").value = short;
+      const ok = await copyText(short);
+      $("shareMsg").textContent = ok ? "✅ TinyURL created & copied!" : "✅ TinyURL created!";
+    } catch (e) {
+      $("shareMsg").textContent = "Could not create TinyURL right now — use the full link.";
+      $("tinyBtn").disabled = false;
+    }
+  };
   $("modeTag").textContent = ECTransport.mode === "firebase" ? "secure online mode" : "local dev mode (same browser only)";
   game.onPlayers(list => { players = list; renderPlayers(); });
   window.addEventListener("beforeunload", () => { try { game.close(); } catch (e) {} });

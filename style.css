@@ -46,8 +46,14 @@ button.small{flex:none;padding:8px 12px}.live label{margin:6px 0}
 .dim{opacity:.25}
 .pinBar{background:#2e1f52;border-radius:14px;padding:10px 12px;margin-bottom:10px;text-align:center}
 .pin{font-size:2.2rem;letter-spacing:.25em;color:#ffb84d}
+.shareRow{align-items:center;margin-top:8px}.shareRow input{flex:1;min-width:0;font-size:.85rem;background:#1b1030}
+.shareMsg{margin:6px 0 0;min-height:1.1em;color:#9be3b0}
 .roster{font-size:.85rem;color:#c9b9ee;text-align:left;margin-top:6px}
 .joinCard{max-width:420px;margin:0 auto}.joinCard input{width:100%;margin:6px 0;font-size:1.2rem}
 .teamPick{display:flex;flex-direction:column;gap:6px;margin:8px 0}.teamPick label{background:#2e1f52;padding:10px 12px;border-radius:12px;justify-content:flex-start;gap:8px}
 .teamPick input{width:auto;margin:0}
 .chip.mine{outline:2px dashed #9be3b0}
+.howTo{background:#2e1f52;border-radius:16px;padding:14px 16px;margin-top:14px;text-align:left}
+.howTo h2{margin:0 0 8px}
+.howTo ol{margin:0;padding-left:20px;color:#e5dcff;font-size:.95rem;line-height:1.45}
+.howTo li{margin:6px 0}

@@ -18,7 +18,10 @@
 
   // ---------- join ----------
   const q = new URLSearchParams(location.search).get("pin");
-  if (q) $("pin").value = q.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+  if (q) {
+    $("pin").value = q.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+    if ($("pin").value.length === 4) setTimeout(() => $("pinBtn").click(), 0);
+  }
   $("pin").addEventListener("keydown", e => { if (e.key === "Enter") $("pinBtn").click(); });
   $("pinBtn").onclick = async () => {
     $("joinMsg").textContent = "Connecting…";

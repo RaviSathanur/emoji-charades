@@ -23,6 +23,12 @@
   <div id="pinBar" class="pinBar">
     <div>Game code <b id="pin" class="pin">····</b></div>
     <div class="sub small">Players go to <b id="joinUrl"></b> and enter the code · <span id="modeTag"></span></div>
+    <div class="row shareRow">
+      <input id="shareUrl" readonly aria-label="Shareable join link">
+      <button class="ghost small" id="copyLinkBtn" type="button">📋 Copy link</button>
+      <button class="ghost small" id="tinyBtn" type="button">🔗 TinyURL</button>
+    </div>
+    <div id="shareMsg" class="sub small shareMsg"></div>
     <div class="sub small">👥 Joined: <b id="pcount">0</b></div>
     <div id="roster" class="roster"></div>
   </div>
