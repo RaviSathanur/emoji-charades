@@ -86,6 +86,7 @@ const firebase: Transport = {
     let user = auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser : null;
     if (!user) {
       const provider = new Au.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
       const redirect = async () => {
         await Au.signInWithRedirect(auth, provider);
         throw new Error("Redirecting to Google to sign in…");

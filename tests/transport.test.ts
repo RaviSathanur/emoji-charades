@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const fake = vi.hoisted(() => ({
   popup: vi.fn(),
   redirect: vi.fn(async () => {}),
+  params: vi.fn(),
   user: null as null | { email: string; isAnonymous: boolean; uid: string },
 }));
 
@@ -17,7 +18,7 @@ vi.mock("firebase/auth", () => {
   };
   return {
     getAuth: () => auth,
-    GoogleAuthProvider: class {},
+    GoogleAuthProvider: class { setCustomParameters(p: Record<string, string>) { fake.params(p); } },
     getRedirectResult: async () => null,
     signInWithPopup: (_auth: unknown, _provider: unknown) => fake.popup(),
     signInWithRedirect: (_auth: unknown, _provider: unknown) => fake.redirect(),
@@ -52,6 +53,7 @@ describe("host sign-in", () => {
   it("uses the popup on desktop", async () => {
     fake.popup.mockResolvedValue({ user: { email: "host@example.com" } });
     await expect(transport.hostSignIn()).resolves.toBe("host@example.com");
+    expect(fake.params).toHaveBeenCalledWith({ prompt: "select_account" });
     expect(fake.popup).toHaveBeenCalledTimes(1);
     expect(fake.redirect).not.toHaveBeenCalled();
   });
