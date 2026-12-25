@@ -136,7 +136,7 @@ export async function startHost(movies: Movie[], transport: Transport) {
     const playing = s.phase === "playing";
     $("scoreStrip").innerHTML = s.names.map((n, i) => `<div class="chip${s.winner === i ? " win" : ""}"><span>${esc(n)}</span><b>${s.scores[i]}</b></div>`).join("");
     $("roundInfo").textContent = `Movie ${s.round}/${s.rounds}` + (s.single ? ` · ${s.single}` : "");
-    $("timeLeft").textContent = playing ? `${s.secs - s.elapsed}s` : "";
+    $("timeLeft").textContent = playing ? (s.secs - s.elapsed > 0 ? `${s.secs - s.elapsed}s` : "⏰ Time's up!") : "";
     $("ptsNow").textContent = playing ? `${s.pts} pts` : "";
     // hard mode: dim emojis the teams have not seen yet
     $("emojis").innerHTML = s.emojis.map((e, i) => `<span class="${s.curHard && s.phase !== "result" && i >= s.shown ? "dim" : ""}">${esc(e)}</span>`).join(" ");

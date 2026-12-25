@@ -68,8 +68,8 @@ function render() {
   $("scoreStrip").innerHTML = p.names.map((n, i) => `<div class="chip${p.winner === i ? " win" : ""}${me?.team === i ? " mine" : ""}"><span>${esc(n)}</span><b>${score(i)}</b></div>`).join("");
   $("roundInfo").textContent = `Movie ${p.round} of ${p.rounds}` + (p.single ? ` · ${p.single}` : "");
   $("barFill").style.width = (playing ? left / p.secs * 100 : p.phase === "ready" ? 100 : 0) + "%";
-  $("timeLeft").textContent = playing ? `${left}s` : "";
-  $("phaseLabel").textContent = p.phase === "ready" ? "Get ready…" : playing ? "Shout your guess!" : "";
+  $("timeLeft").textContent = playing ? (left > 0 ? `${left}s` : "⏰ Time's up!") : "";
+  $("phaseLabel").textContent = p.phase === "ready" ? "Get ready…" : playing ? (left > 0 ? "Shout your guess!" : "Waiting for host…") : "";
   $("ptsNow").textContent = playing ? `${p.pts} pts` : "";
   $("emojis").textContent = p.phase === "ready" ? "🎬 ❓ 🍿" : (p.emojis ?? []).join(" ");
   $("hints").innerHTML = (p.hints ?? []).map(h => `<li>${esc(h)}</li>`).join("");

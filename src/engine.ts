@@ -175,10 +175,15 @@ export function createEngine(movies: Movie[], onChange: () => void = () => {}) {
 
   function tick(g: Game) {
     g.elapsed++;
-    // hints are given by the host. Optional auto mode: hint k at k*secs/H, answer at timeout
+    // hints are given by the host. Optional auto mode: hint k at k*secs/H
     const auto = g.auto ? Math.floor(g.elapsed * g.hints.length / g.secs) : 0;
     g.shown = Math.min(g.hints.length - 1, Math.max(g.manual, auto));
-    if (g.elapsed >= g.secs) return endRound(null);
+    if (g.elapsed >= g.secs) {
+      g.elapsed = g.secs;
+      clearInterval(g.timer); // stop the clock; host decides whether to award or reveal the answer
+      onChange();
+      return;
+    }
     if (g.elapsed === g.secs - 10) navigator.vibrate?.(200);
     onChange();
   }

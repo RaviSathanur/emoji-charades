@@ -26,10 +26,13 @@ describe("ending a round", () => {
     expect(pub().hints).toHaveLength(6);
     expect(pub()).toMatchObject({ winner: -1, won: 0 });
   });
-  it("times out with no points", () => {
+  it("stops the clock on timeout without revealing the answer until the host does", () => {
     const { e, pub } = start();
     e.startRound(); vi.advanceTimersByTime(60_000);
+    expect(pub()).toMatchObject({ phase: "playing", elapsed: 60, title: "", scores: [0, 0] });
+    e.nobody();
     expect(pub()).toMatchObject({ phase: "result", winner: -1, scores: [0, 0] });
+    expect(pub().title).toMatch(/^Sample Film/);
   });
   it("cannot award the same round twice", () => {
     const { e, pub } = start();
