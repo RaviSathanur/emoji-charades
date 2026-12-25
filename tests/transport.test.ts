@@ -100,10 +100,30 @@ describe("online game", () => {
   it("rejects a badly formed code", async () => {
     await expect(transport.player("A1")).rejects.toThrow("4 letters/numbers");
   });
-  it("loads the movies, and says so when there are none", async () => {
+  it("loads the catalog, and says so when there are none", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 404 }));
     await expect(transport.catalog()).rejects.toThrow("empty");
     fake.db["catalog/movies"] = [{ title: "Sample Film" }];
-    await expect(transport.catalog()).resolves.toHaveLength(1);
+    await expect(transport.catalog()).resolves.toMatchObject({ movies: [{ title: "Sample Film" }], songs: [] });
+    fake.db["catalog/songs"] = [{ title: "Sample Song", kind: "song" }];
+    await expect(transport.catalog()).resolves.toMatchObject({
+      movies: [{ title: "Sample Film" }],
+      songs: [{ title: "Sample Song", kind: "song" }],
+    });
+    fetchMock.mockRestore();
+  });
+
+  it("fills songs from private/catalog.json when Firebase has none", async () => {
+    fake.db["catalog/movies"] = [{ title: "Sample Film" }];
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ movies: [], songs: [{ title: "Local Song", genre: "Pop" }] }), { status: 200 }),
+    );
+    await expect(transport.catalog()).resolves.toMatchObject({
+      movies: [{ title: "Sample Film" }],
+      songs: [{ title: "Local Song", kind: "song" }],
+    });
+    expect(fetchMock).toHaveBeenCalledWith("private/catalog.json", expect.anything());
+    fetchMock.mockRestore();
   });
 });
 

@@ -1,4 +1,7 @@
+export type CardKind = "movie" | "song";
+
 export interface Movie {
+  kind?: "movie"; // optional for older catalog JSON without kind
   title: string;
   industry: string;
   diff: number; // 1 easy, 2 medium, 3 hard
@@ -9,12 +12,45 @@ export interface Movie {
   why: string; // one "|"-separated note per emoji
 }
 
+export interface Song {
+  kind: "song";
+  title: string;
+  genre: string;
+  decade: string;
+  diff: number;
+  emojis: string[];
+  year: number;
+  artist: string;
+  hook: string; // short paraphrase; must not contain title words
+  why: string;
+  deezerId?: number;
+  clip?: string; // local path fallback, e.g. private/clips/foo.mp3
+}
+
+export type Card = Movie | Song;
+
+export interface Catalog {
+  movies: Movie[];
+  songs: Song[];
+}
+
+export type AudioSource =
+  | { kind: "deezer"; id: number }
+  | { kind: "url"; url: string };
+
+export type Hint =
+  | { type: "text"; text: string }
+  | { type: "audio"; source: AudioSource; label?: string };
+
 export interface GameConfig {
+  kind: CardKind;
   names: string[];
   secs: number;
   rounds: number;
   diff: number;
-  inds: string[];
+  inds: string[]; // movies
+  genres: string[]; // songs
+  decades: string[]; // songs
   hard?: boolean;
   auto?: boolean;
 }
@@ -31,6 +67,7 @@ export type Phase = "ready" | "playing" | "result" | "final";
 /** Full private state: host screen only. */
 export interface HostState {
   phase: Phase;
+  kind: CardKind;
   names: string[];
   scores: number[];
   round: number;
@@ -45,7 +82,7 @@ export interface HostState {
   secs: number;
   elapsed: number;
   shown: number;
-  hints: string[];
+  hints: Hint[];
   pts: number;
   title: string;
   emojis: string[];
@@ -57,6 +94,7 @@ export interface HostState {
 /** What players may see during a game. Firebase drops empty arrays, hence the optional lists. */
 export interface PublicGame {
   phase: Phase;
+  kind?: CardKind;
   names: string[];
   scores?: number[];
   round: number;
@@ -66,7 +104,7 @@ export interface PublicGame {
   elapsed: number;
   pts: number;
   emojis?: string[];
-  hints?: string[];
+  hints?: Hint[];
   winner: number; // -1 = nobody
   won: number;
   title: string; // empty until the result
@@ -105,7 +143,7 @@ export interface Transport {
   mode: "local" | "firebase";
   hostSignIn(): Promise<string>;
   resumeHostSignIn?(): Promise<string | null>;
-  catalog(): Promise<Movie[]>;
+  catalog(): Promise<Catalog>;
   host(): Promise<HostSession>;
   player(pin: string): Promise<PlayerSession>;
 }

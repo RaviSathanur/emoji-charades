@@ -45,17 +45,33 @@
       <button class="ghost" id="addTeam">＋ Team</button>
       <button class="ghost" id="delTeam">－ Team</button>
     </div>
+    <h2>Game type</h2>
+    <div class="chips kindPick">
+      <label><input type="radio" name="kind" value="movie" checked> 🎬 Movies</label>
+      <label><input type="radio" name="kind" value="song"> 🎵 Songs</label>
+    </div>
+    <p id="kindNote" class="sub small"></p>
     <h2>Rules</h2>
-    <label>Seconds per movie
+    <label><span id="secsLabel">Seconds per movie</span>
       <input id="secs" type="number" min="10" max="600" step="5" value="90"></label>
-    <label>Movies per game
+    <label><span id="roundsLabel">Movies per game</span>
       <select id="rounds"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label>
     <label class="check"><input id="auto" type="checkbox"> ⏱️ Auto-reveal hints on a timer (off = host gives hints manually)</label>
     <label class="check"><input id="hard" type="checkbox"> 🔥 Hard mode: emojis revealed one by one</label>
     <label>Difficulty
       <select id="diff"><option value="1">Easy only</option><option value="2">Easy + Medium</option><option value="3" selected>All</option></select></label>
-    <h2>Industries</h2>
-    <div id="inds" class="chips"></div>
+    <div id="indsBlock">
+      <h2>Industries</h2>
+      <div id="inds" class="chips"></div>
+    </div>
+    <div id="genresBlock" class="hidden">
+      <h2>Genres</h2>
+      <div id="genres" class="chips"></div>
+    </div>
+    <div id="decadesBlock" class="hidden">
+      <h2>Decades</h2>
+      <div id="decades" class="chips"></div>
+    </div>
     <p id="warn" class="warn"></p>
     <button id="start" class="big">Start Game</button>
   </section>
@@ -85,12 +101,12 @@
     <div id="ctlFinal" class="hidden"><h2 id="finalMsg"></h2><button id="newGameBtn" class="big">🔁 New game</button></div>
     <div class="live">
       <b>Live settings</b>
-      <label>Movie difficulty at least
+      <label><span id="liveDiffLabel">Movie difficulty at least</span>
         <span><select id="liveMin"><option value="1">Any</option><option value="2">Medium +</option><option value="3">Hard</option></select>
         <button class="bad small" id="harderBtn">🔺 Harder</button></span></label>
       <label class="check"><input id="liveAuto" type="checkbox"> ⏱️ Auto-reveal hints on a timer</label>
       <label class="check"><input id="liveHard" type="checkbox"> 🔥 Hard mode (emojis one by one)</label>
-      <label>Seconds per movie <span><input id="liveSecs" type="number" min="10" max="600" step="5" value="90"> <button class="ghost small" id="applySecs">Set</button></span></label>
+      <label><span id="liveSecsLabel">Seconds per movie</span> <span><input id="liveSecs" type="number" min="10" max="600" step="5" value="90"> <button class="ghost small" id="applySecs">Set</button></span></label>
       <p id="liveNote" class="sub small"></p>
     </div>
     <button id="endBtn" class="ghost endBtn hidden">End game &amp; back to setup</button>

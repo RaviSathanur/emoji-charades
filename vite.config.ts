@@ -13,6 +13,16 @@ export default defineConfig(({ command }) => ({
     __APP_VERSION__: JSON.stringify(pkg.version),
     __APP_COMMIT__: JSON.stringify(command === "build" ? commit() : "dev"),
   },
+  server: {
+    proxy: {
+      // Fresh Deezer track JSON (incl. short-lived preview URL) for local clip hints.
+      "/deezer": {
+        target: "https://api.deezer.com",
+        changeOrigin: true,
+        rewrite: p => p.replace(/^\/deezer/, ""),
+      },
+    },
+  },
   build: { rollupOptions: { input: ["index.html", "host.html"] } },
   test: { include: ["tests/**/*.test.ts"] },
 }));

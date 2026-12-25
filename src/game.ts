@@ -1,12 +1,13 @@
 // PLAYER / TV page: join with a game code, then show the host's REDACTED public state. Read-only:
 // this page has no way to control the game (the engine lives on the host page).
 import { $, errorText, esc, input, showVersion } from "./dom";
+import { renderHintsHtml, wireClipButtons } from "./hints-ui";
 import { normPin } from "./share";
 import { transport } from "./transport";
 import type { PlayerInfo, PlayerSession, PublicState } from "./types";
 
 const FILLER = ["🎬", "🍿", "🎭", "🎥", "⭐", "🎞️", "📽️", "🤩", "🎉", "💃", "🕺", "🎶", "🏆", "🎤"];
-const TIPS = ["Huddle up with your team!", "Shout your answer out loud – the host decides who was first.", "Fewer hints used = more points.", "Clues can be the title OR the story. Think both!", "No peeking at the host's screen 👀"];
+const TIPS = ["Huddle up with your team!", "Shout your answer out loud – the host decides who was first.", "Fewer hints used = more points.", "Clues can be the title OR the story/hook. Think both!", "No peeking at the host's screen 👀"];
 
 let session: PlayerSession | null = null;
 let me: PlayerInfo | null = null; // set once joined
@@ -66,13 +67,15 @@ function render() {
   show("game");
   const playing = p.phase === "playing", left = p.secs - p.elapsed;
   $("scoreStrip").innerHTML = p.names.map((n, i) => `<div class="chip${p.winner === i ? " win" : ""}${me?.team === i ? " mine" : ""}"><span>${esc(n)}</span><b>${score(i)}</b></div>`).join("");
-  $("roundInfo").textContent = `Movie ${p.round} of ${p.rounds}` + (p.single ? ` · ${p.single}` : "");
+  const unit = p.kind === "song" ? "Song" : "Movie";
+  $("roundInfo").textContent = `${unit} ${p.round} of ${p.rounds}` + (p.single ? ` · ${p.single}` : "");
   $("barFill").style.width = (playing ? left / p.secs * 100 : p.phase === "ready" ? 100 : 0) + "%";
   $("timeLeft").textContent = playing ? (left > 0 ? `${left}s` : "⏰ Time's up!") : "";
   $("phaseLabel").textContent = p.phase === "ready" ? "Get ready…" : playing ? (left > 0 ? "Shout your guess!" : "Waiting for host…") : "";
   $("ptsNow").textContent = playing ? `${p.pts} pts` : "";
   $("emojis").textContent = p.phase === "ready" ? "🎬 ❓ 🍿" : (p.emojis ?? []).join(" ");
-  $("hints").innerHTML = (p.hints ?? []).map(h => `<li>${esc(h)}</li>`).join("");
+  $("hints").innerHTML = renderHintsHtml(p.hints ?? []);
+  wireClipButtons($("hints"));
   $("resultBox").innerHTML = p.phase === "result"
     ? (p.winner < 0 ? "⏰ Nobody got it!" : `🎉 ${esc(p.names[p.winner])} +${p.won}`) + `<div class="ans">${esc(p.title)}</div>` : "";
 }

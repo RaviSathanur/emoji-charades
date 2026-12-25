@@ -2,22 +2,27 @@
 // why-notes) and publishes only the REDACTED public state to players/TV through the transport.
 import { $, button, errorText, esc, input, select } from "./dom";
 import { createEngine } from "./engine";
+import { renderHintsHtml, wireClipButtons } from "./hints-ui";
 import { copyFrom, joinLink, shortLink, siteUrl } from "./share";
-import type { HostSession, HostState, Lobby, Movie, Player, Transport } from "./types";
+import type { CardKind, Catalog, HostSession, HostState, Lobby, Player, Transport } from "./types";
 
 const INDS = ["Bollywood", "Hollywood", "Tollywood", "Kollywood", "Mollywood", "Sandalwood"];
+const GENRES = ["Pop", "Rock", "Hip-Hop", "R&B", "Country", "Bollywood"];
+const DECADES = ["70s", "80s", "90s", "2000s", "2010s", "2020s"];
 const DEFAULT_NAMES = ["Team Masala", "Team Chai", "Team Biryani", "Team Samosa"];
 const clampSecs = (value: string) => Math.min(600, Math.max(10, Math.round(+value) || 90));
+const noun = (kind: CardKind) => (kind === "song" ? "song" : "movie");
 
-export async function startHost(movies: Movie[], transport: Transport) {
+export async function startHost(catalog: Catalog, transport: Transport) {
   const teams = DEFAULT_NAMES.slice(0, 2);
   let builtFor = "", players: Player[] = [];
+  let kind: CardKind = catalog.songs.length && !catalog.movies.length ? "song" : "movie";
 
   let session: HostSession;
   try { session = await transport.host(); }
   catch (e) { $("pinBar").textContent = "Could not start a session: " + errorText(e, "unknown error"); return; }
 
-  const engine = createEngine(movies, () => { render(engine.snap()); publish(); });
+  const engine = createEngine(catalog, () => { render(engine.snap()); publish(); });
   const teamNames = () => teams.map((n, i) => n.trim() || DEFAULT_NAMES[i]!);
   const publish = () => void session.publish(engine.active ? engine.pub() : { phase: "idle", names: teamNames() });
 
@@ -43,8 +48,7 @@ export async function startHost(movies: Movie[], transport: Transport) {
     $("shareMsg").textContent = ok ? "✅ Link copied!" : "Copying is blocked here. The link is selected: press Ctrl+C.";
   };
   button("copyLinkBtn").onclick = () => copyLink(defaultLink());
-  button("copyFullBtn").onclick = () => copyLink(fullLink()); // backup if TinyURL is down
-  // Fresh game, new code — replaces the old session in place, so no reload and no sign-in again.
+  button("copyFullBtn").onclick = () => copyLink(fullLink());
   const createBtn = button("createGameBtn");
   createBtn.onclick = async () => {
     const prompt = !engine.active && !players.length
@@ -60,7 +64,7 @@ export async function startHost(movies: Movie[], transport: Transport) {
       return;
     }
     players = []; builtFor = "";
-    engine.reset(); // back to setup; publishes the lobby state to the new room
+    engine.reset();
     wireSession(); showSession(); renderPlayers(); publish();
     try { await old.close(); } catch { /* the old room may already be gone */ }
     createBtn.disabled = false;
@@ -92,27 +96,81 @@ export async function startHost(movies: Movie[], transport: Transport) {
   }
   $("addTeam").onclick = () => { if (teams.length < 4) { teams.push(DEFAULT_NAMES[teams.length]!); renderTeams(); teamsChanged(); } };
   $("delTeam").onclick = () => { if (teams.length > 2) { teams.pop(); renderTeams(); teamsChanged(); } };
-  $("inds").innerHTML = INDS.map(ind => `<label><input type="checkbox" value="${ind}" checked> ${ind}</label>`).join("");
 
-  const selInds = () => [...document.querySelectorAll<HTMLInputElement>("#inds input:checked")].map(c => c.value);
+  $("inds").innerHTML = INDS.map(ind => `<label><input type="checkbox" value="${ind}" checked> ${ind}</label>`).join("");
+  $("genres").innerHTML = GENRES.map(g => `<label><input type="checkbox" value="${g}" checked> ${g}</label>`).join("");
+  $("decades").innerHTML = DECADES.map(d => `<label><input type="checkbox" value="${d}" checked> ${d}</label>`).join("");
+
+  const checked = (id: string) => [...document.querySelectorAll<HTMLInputElement>(`#${id} input:checked`)].map(c => c.value);
+  const selKind = () => (document.querySelector<HTMLInputElement>('input[name="kind"]:checked')?.value === "song" ? "song" : "movie") as CardKind;
+
+  function syncKindUi() {
+    kind = selKind();
+    const song = kind === "song";
+    $("indsBlock").classList.toggle("hidden", song);
+    $("genresBlock").classList.toggle("hidden", !song);
+    $("decadesBlock").classList.toggle("hidden", !song);
+    $("secsLabel").textContent = `Seconds per ${noun(kind)}`;
+    $("roundsLabel").textContent = `${song ? "Songs" : "Movies"} per game`;
+    updateWarn();
+  }
+
   function updateWarn() {
-    const inds = selInds(), diff = +select("diff").value, need = +select("rounds").value;
-    const n = movies.filter(x => inds.includes(x.industry) && x.diff <= diff).length, ok = n >= need;
-    $("warn").textContent = ok ? `${n} movies in the pool.` : `Only ${n} movies match, need ${need}. Pick more industries/difficulty or fewer movies.`;
+    kind = selKind();
+    const diff = +select("diff").value, need = +select("rounds").value;
+    let n: number, ok: boolean, msg: string;
+    if (kind === "song") {
+      const genres = checked("genres"), decades = checked("decades");
+      n = catalog.songs.filter(x => genres.includes(x.genre) && decades.includes(x.decade) && x.diff <= diff).length;
+      ok = n >= need;
+      msg = ok
+        ? `${n} songs in the pool.`
+        : `Only ${n} songs match, need ${need}. Pick more genres/decades/difficulty or fewer songs.`;
+    } else {
+      const inds = checked("inds");
+      n = catalog.movies.filter(x => inds.includes(x.industry) && x.diff <= diff).length;
+      ok = n >= need;
+      msg = ok
+        ? `${n} movies in the pool.`
+        : `Only ${n} movies match, need ${need}. Pick more industries/difficulty or fewer movies.`;
+    }
+    $("warn").textContent = msg;
     $("warn").style.color = ok ? "var(--ok)" : "";
     return ok;
   }
-  for (const id of ["diff", "inds", "rounds"]) $(id).addEventListener("change", updateWarn);
+
+  document.querySelectorAll<HTMLInputElement>('input[name="kind"]').forEach(r => r.addEventListener("change", syncKindUi));
+  for (const id of ["diff", "inds", "genres", "decades", "rounds"]) $(id).addEventListener("change", updateWarn);
   const secs = input("secs"), liveSecs = input("liveSecs");
   secs.addEventListener("change", () => { secs.value = String(clampSecs(secs.value)); });
   $("start").onclick = () => {
     if (!updateWarn()) return;
     secs.value = String(clampSecs(secs.value));
+    kind = selKind();
     engine.newGame({
+      kind,
       names: teamNames(), secs: +secs.value, hard: input("hard").checked, auto: input("auto").checked,
-      rounds: +select("rounds").value, diff: +select("diff").value, inds: selInds(),
+      rounds: +select("rounds").value, diff: +select("diff").value,
+      inds: kind === "movie" ? checked("inds") : [],
+      genres: kind === "song" ? checked("genres") : [],
+      decades: kind === "song" ? checked("decades") : [],
     });
   };
+
+  // Disable a game type only when that half of the catalog is empty (show why under the chips).
+  const movieRadio = document.querySelector<HTMLInputElement>('input[name="kind"][value="movie"]');
+  const songRadio = document.querySelector<HTMLInputElement>('input[name="kind"][value="song"]');
+  if (movieRadio) movieRadio.disabled = !catalog.movies.length;
+  if (songRadio) songRadio.disabled = !catalog.songs.length;
+  if (songRadio && !catalog.movies.length && catalog.songs.length) songRadio.checked = true;
+  const kindNote = $("kindNote");
+  if (!catalog.songs.length) {
+    kindNote.textContent = "Songs are unavailable: no song list loaded (import catalog/songs to Firebase, or keep private/catalog.json for local fallback).";
+  } else if (!catalog.movies.length) {
+    kindNote.textContent = "Movies are unavailable: the movie list did not load.";
+  } else {
+    kindNote.textContent = "";
+  }
 
   // ---------- controls ----------
   const liveMin = select("liveMin"), liveAuto = input("liveAuto"), liveHard = input("liveHard");
@@ -133,30 +191,35 @@ export async function startHost(movies: Movie[], transport: Transport) {
     $("setup").classList.toggle("hidden", live);
     $("panel").classList.toggle("hidden", !live);
     renderPlayers();
-    if (s.phase === "idle") { $("scoreStrip").innerHTML = ""; return; }
+    if (s.phase === "idle") { $("scoreStrip").innerHTML = ""; syncKindUi(); return; }
 
+    const k = s.kind;
     const playing = s.phase === "playing";
     $("scoreStrip").innerHTML = s.names.map((n, i) => `<div class="chip${s.winner === i ? " win" : ""}"><span>${esc(n)}</span><b>${s.scores[i]}</b></div>`).join("");
-    $("roundInfo").textContent = `Movie ${s.round}/${s.rounds}` + (s.single ? ` · ${s.single}` : "");
+    $("roundInfo").textContent = `${k === "song" ? "Song" : "Movie"} ${s.round}/${s.rounds}` + (s.single ? ` · ${s.single}` : "");
     $("timeLeft").textContent = playing ? (s.secs - s.elapsed > 0 ? `${s.secs - s.elapsed}s` : "⏰ Time's up!") : "";
     $("ptsNow").textContent = playing ? `${s.pts} pts` : "";
-    // hard mode: dim emojis the teams have not seen yet
     $("emojis").innerHTML = s.emojis.map((e, i) => `<span class="${s.curHard && s.phase !== "result" && i >= s.shown ? "dim" : ""}">${esc(e)}</span>`).join(" ");
     if (document.activeElement !== liveSecs) liveSecs.value = String(s.secs);
     liveHard.checked = s.hard;
     liveAuto.checked = s.auto;
     liveMin.value = String(s.minDiff);
     button("harderBtn").disabled = s.minDiff >= 3;
-    $("diffTag").textContent = "This movie: " + ["", "★☆☆ easy", "★★☆ medium", "★★★ hard"][s.cardDiff];
+    $("diffTag").textContent = `This ${noun(k)}: ` + ["", "★☆☆ easy", "★★☆ medium", "★★★ hard"][s.cardDiff];
+    $("liveDiffLabel").textContent = `${k === "song" ? "Song" : "Movie"} difficulty at least`;
+    $("liveSecsLabel").textContent = `Seconds per ${noun(k)}`;
     $("liveNote").textContent = [
-      s.hard !== s.curHard && s.phase !== "ready" ? "Hard mode change applies from the next movie." : "",
-      s.phase === "ready" ? "Difficulty change swaps this movie now." : "Difficulty change applies from the next movie.",
+      s.hard !== s.curHard && s.phase !== "ready" ? `Hard mode change applies from the next ${noun(k)}.` : "",
+      s.phase === "ready" ? `Difficulty change swaps this ${noun(k)} now.` : `Difficulty change applies from the next ${noun(k)}.`,
       "Seconds change applies right away.",
       s.auto ? "" : "Hints: manual – the timer only limits the guessing time.",
+      k === "song" ? "Clip play uses this device’s speakers. Prefer local intro clips (private/clips); Deezer previews often start mid-song." : "",
     ].filter(Boolean).join(" ");
     $("title").textContent = s.title;
     $("why").innerHTML = s.emojis.map((e, i) => `<li><span>${esc(e)}</span> ${esc(s.why[i] ?? "")}</li>`).join("");
-    $("hints").innerHTML = s.hints.slice(s.nEmoji).map((h, i) => `<li class="${i + s.nEmoji < s.shown ? "on" : "off"}">${esc(h)}</li>`).join("");
+    const mid = s.hints.slice(s.nEmoji);
+    $("hints").innerHTML = renderHintsHtml(mid, (i) => (i + s.nEmoji < s.shown ? "on" : "off"));
+    wireClipButtons($("hints"));
     $("hintBtn").textContent = `💡 Give next hint (${Math.min(s.shown, s.hints.length - 1)}/${s.hints.length - 1} given)`;
 
     $("ctlReady").classList.toggle("hidden", s.phase !== "ready");
@@ -177,7 +240,7 @@ export async function startHost(movies: Movie[], transport: Transport) {
     }
     if (s.phase === "result") {
       $("resultMsg").textContent = s.winner === null ? "⏰ Nobody scored" : `🎉 ${s.names[s.winner]} +${s.won}`;
-      $("nextBtn").textContent = s.round >= s.rounds ? "See final scores ▶" : "Next movie ▶";
+      $("nextBtn").textContent = s.round >= s.rounds ? "See final scores ▶" : `Next ${noun(k)} ▶`;
     }
     if (s.phase === "final") {
       const top = Math.max(...s.scores), winners = s.names.filter((_, i) => s.scores[i] === top);
@@ -186,5 +249,8 @@ export async function startHost(movies: Movie[], transport: Transport) {
   }
 
   wireSession();
-  renderTeams(); updateWarn(); render(engine.snap()); publish();
+  renderTeams();
+  syncKindUi();
+  render(engine.snap());
+  publish();
 }

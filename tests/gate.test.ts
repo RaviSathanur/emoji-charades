@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from "vitest";
-import { loadPage, movies } from "./fixtures";
+import { catalog, loadPage } from "./fixtures";
 
 const t = vi.hoisted(() => ({
   mode: "firebase",
@@ -18,7 +18,7 @@ beforeEach(() => {
   t.mode = "firebase";
   t.hostSignIn.mockReset().mockResolvedValue("host@example.com");
   t.resumeHostSignIn.mockReset().mockResolvedValue(null);
-  t.catalog.mockReset().mockResolvedValue(movies);
+  t.catalog.mockReset().mockResolvedValue(catalog);
   t.host.mockReset().mockResolvedValue({ pin: "AB23", publish() {}, onPlayers() {}, close() {} });
 });
 

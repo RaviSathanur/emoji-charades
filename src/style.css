@@ -26,7 +26,8 @@ input,select{font:inherit;padding:10px;border-radius:10px;border:1px solid var(-
 label{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
 .row{display:flex;gap:8px;margin-top:10px}.between{justify-content:space-between}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chips label{background:var(--surface);padding:8px 12px;border-radius:20px;margin:0;gap:6px}
+.chips label{background:var(--surface);padding:8px 12px;border-radius:20px;margin:0;gap:6px;justify-content:flex-start;cursor:pointer}
+.chips label:has(input:disabled){opacity:.45;cursor:not-allowed}
 .warn{color:var(--warn);min-height:1.2em}
 .hidden{display:none!important}
 .bar{height:10px;background:var(--surface2);border-radius:6px;overflow:hidden;margin-bottom:10px}
@@ -42,6 +43,9 @@ label{display:flex;justify-content:space-between;align-items:center;margin:8px 0
 .chip.win{border-color:var(--accent);background:var(--win-bg)}
 .hints{text-align:left;margin:12px auto 0;padding-left:24px;max-width:480px;color:var(--hints);font-size:1.05rem}
 .hints li{margin:6px 0}.hints li.off{opacity:.35}.hints li.on{opacity:1}
+.hints .clipControls{display:inline-flex;gap:6px;vertical-align:middle;margin-right:4px}
+.hints .clipMeta{margin-left:4px}
+.kindPick{margin-bottom:8px}
 .resultBox{font-size:1.4rem;font-weight:800;margin-top:12px}
 .resultBox .ans{font-size:2rem;color:var(--accent);margin-top:6px}
 .card.small{min-height:0;padding:16px 10px}.card.small .emojis{font-size:2.2rem}

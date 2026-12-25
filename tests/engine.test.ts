@@ -1,11 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createEngine, maskTitle } from "../src/engine";
-import type { GameConfig, HostState, PublicGame } from "../src/types";
-import { movies } from "./fixtures";
+import { buildHints, createEngine, maskTitle } from "../src/engine";
+import type { GameConfig, HostState, PublicGame, Song } from "../src/types";
+import { catalog, movies, songs } from "./fixtures";
+
+const movieCfg = (cfg: Partial<GameConfig> = {}): GameConfig => ({
+  kind: "movie", names: ["A", "B"], secs: 60, rounds: 2, diff: 3,
+  inds: ["Bollywood", "Hollywood"], genres: [], decades: [], ...cfg,
+});
+
+const songCfg = (cfg: Partial<GameConfig> = {}): GameConfig => ({
+  kind: "song", names: ["A", "B"], secs: 60, rounds: 2, diff: 3,
+  inds: [], genres: ["Pop", "Rock"], decades: ["70s", "80s", "90s", "2000s", "2010s", "2020s"], ...cfg,
+});
 
 const start = (cfg: Partial<GameConfig> = {}) => {
-  const e = createEngine(movies);
-  e.newGame({ names: ["A", "B"], secs: 60, rounds: 2, diff: 3, inds: ["Bollywood", "Hollywood"], ...cfg });
+  const e = createEngine(catalog);
+  e.newGame(movieCfg(cfg));
+  return { e, pub: () => e.pub() as PublicGame, snap: () => e.snap() as HostState };
+};
+
+const startSong = (cfg: Partial<GameConfig> = {}) => {
+  const e = createEngine(catalog);
+  e.newGame(songCfg(cfg));
   return { e, pub: () => e.pub() as PublicGame, snap: () => e.snap() as HostState };
 };
 
@@ -105,4 +121,44 @@ describe("game flow", () => {
     expect(snap().cardDiff).toBe(3);
   });
   it("does not start without enough movies", () => expect(start({ rounds: 50 }).e.active).toBe(false));
+});
+
+describe("songs mode", () => {
+  it("filters by genre and decade intersection", () => {
+    const { e, snap } = startSong({ genres: ["Pop"], decades: ["80s"], rounds: 1, diff: 3 });
+    expect(e.active).toBe(true);
+    expect(snap().title).toMatch(/^Sample Song/);
+    expect(snap().kind).toBe("song");
+  });
+  it("includes an audio hint when deezerId is set", () => {
+    const withDeezer = songs.find(s => s.deezerId && !s.clip)!;
+    const hints = buildHints(withDeezer, { hard: false });
+    expect(hints.some(h => h.type === "audio" && h.source.kind === "deezer")).toBe(true);
+  });
+  it("prefers a local intro clip over Deezer", () => {
+    const both: Song = { ...songs[0]!, deezerId: 99, clip: "private/clips/intro.mp3" };
+    const hints = buildHints(both, { hard: false });
+    const audio = hints.find(h => h.type === "audio");
+    expect(audio).toMatchObject({ type: "audio", source: { kind: "url", url: "private/clips/intro.mp3" } });
+  });
+  it("omits the audio hint when there is no clip source", () => {
+    const plain: Song = { ...songs[2]!, deezerId: undefined, clip: undefined };
+    const hints = buildHints(plain, { hard: false });
+    expect(hints.every(h => h.type === "text")).toBe(true);
+  });
+  it("publishes typed audio hints to players", () => {
+    const only = movies.slice(0, 0);
+    const pack = { movies: only, songs: [songs.find(s => s.deezerId)!] };
+    const e = createEngine(pack);
+    e.newGame(songCfg({
+      genres: [pack.songs[0]!.genre], decades: [pack.songs[0]!.decade], rounds: 1, diff: 3,
+    }));
+    e.startRound();
+    for (let i = 0; i < 10; i++) e.nextHint();
+    const audio = (e.pub() as PublicGame).hints?.find(h => h.type === "audio");
+    expect(audio).toMatchObject({ type: "audio", source: { kind: "deezer", id: pack.songs[0]!.deezerId } });
+  });
+  it("does not start a song game without enough matching songs", () => {
+    expect(startSong({ genres: ["Bollywood"], decades: ["70s"], rounds: 5 }).e.active).toBe(false);
+  });
 });

@@ -8,14 +8,14 @@ import { transport } from "./transport";
 const say = (text: string) => { $("gateMsg").textContent = text; };
 
 async function unlock() {
-  say("Loading movies…");
+  say("Loading catalog…");
   try {
-    const movies = await transport.catalog();
+    const catalog = await transport.catalog();
     say("");
     $("gate").classList.add("hidden");
     $("app").classList.remove("hidden");
-    await startHost(movies, transport);
-  } catch (e) { say(errorText(e, "Could not load the movies.")); }
+    await startHost(catalog, transport);
+  } catch (e) { say(errorText(e, "Could not load the catalog.")); }
 }
 
 function firebaseGate() {

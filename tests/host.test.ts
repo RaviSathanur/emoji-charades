@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { startHost } from "../src/host";
 import { shortLink } from "../src/share";
 import type { PublicState, Transport } from "../src/types";
-import { loadPage, movies } from "./fixtures";
+import { catalog, loadPage } from "./fixtures";
 
 const LINK = "https://tinyurl.com/23a29qjm?pin=AB23";
 const FULL = "https://ravisathanur.github.io/emoji-charades/?pin=AB23";
@@ -24,7 +24,7 @@ beforeEach(async () => {
   const pins = ["AB23", "CD45", "EF67"];
   const transport: Transport = {
     mode: "firebase",
-    hostSignIn: async () => "", catalog: async () => movies,
+    hostSignIn: async () => "", catalog: async () => catalog,
     player: async () => { throw new Error("unused"); },
     host: async () => {
       const pin = pins[hostCalls++]!;
@@ -36,7 +36,7 @@ beforeEach(async () => {
       };
     },
   };
-  await startHost(movies, transport);
+  await startHost(catalog, transport);
 });
 
 it("copies the short link by default, even when the page is opened as /host", async () => {

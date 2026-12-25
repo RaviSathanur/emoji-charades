@@ -6,7 +6,7 @@
 import { FIREBASE_CONFIG } from "./firebase-config";
 import { errorText } from "./dom";
 import { normPin } from "./share";
-import type { Movie, Player, PlayerInfo, PublicState, Transport } from "./types";
+import type { Catalog, Movie, Player, PlayerInfo, PublicState, Song, Transport } from "./types";
 
 // Unambiguous alphabet (no I, O, 0, 1): 32^4 = about 1M combinations
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -18,13 +18,30 @@ type LocalMessage =
   | { kind: "state"; s: PublicState }
   | { kind: "join"; id: string; name: string; team: number };
 
+function asList<T>(value: unknown): T[] {
+  if (!value) return [];
+  if (Array.isArray(value)) return value as T[];
+  return Object.values(value as Record<string, T>);
+}
+
+async function localPrivateCatalog(): Promise<Catalog | null> {
+  const r = await fetch("private/catalog.json", { cache: "no-store" }).catch(() => null);
+  if (!r?.ok) return null;
+  const data = (await r.json()) as { movies?: Movie[]; songs?: Song[] };
+  return {
+    movies: data.movies ?? [],
+    songs: (data.songs ?? []).map(s => ({ ...s, kind: "song" as const })),
+  };
+}
+
 export const local: Transport = {
   mode: "local",
   async hostSignIn() { return "local"; },
   async catalog() { // gitignored file, so this only works on a machine that has the private folder
-    const r = await fetch("private/catalog.json", { cache: "no-store" }).catch(() => null);
-    if (!r?.ok) throw new Error("private/catalog.json not found. Run: npm run catalog");
-    return ((await r.json()) as { movies: Movie[] }).movies;
+    const catalog = await localPrivateCatalog();
+    if (!catalog) throw new Error("private/catalog.json not found. Run: npm run catalog");
+    if (!catalog.movies.length && !catalog.songs.length) throw new Error("The catalog is empty. Run: npm run catalog");
+    return catalog;
   },
   async host() {
     const pin = randomPin(), ch = new BroadcastChannel("ec-" + pin);
@@ -131,12 +148,29 @@ const firebase: Transport = {
   },
   async catalog() { // readable by allow-listed hosts only (database.rules.json)
     const { D, db } = await fb();
-    let value: unknown;
-    try { value = (await D.get(D.ref(db, "catalog/movies"))).val(); }
-    catch (e) { throw new Error(`Could not load the movie list. Are the latest database rules published? (${errorText(e, "unknown error")})`); }
-    const list = Object.values((value ?? {}) as Record<string, Movie>);
-    if (!list.length) throw new Error("The movie list is empty. Import private/catalog.json at /catalog in Firebase.");
-    return list;
+    let moviesVal: unknown, songsVal: unknown;
+    try {
+      [moviesVal, songsVal] = await Promise.all([
+        D.get(D.ref(db, "catalog/movies")).then(s => s.val()),
+        D.get(D.ref(db, "catalog/songs")).then(s => s.val()).catch(() => null),
+      ]);
+    } catch (e) {
+      throw new Error(`Could not load the catalog. Are the latest database rules published? (${errorText(e, "unknown error")})`);
+    }
+    const catalog: Catalog = {
+      movies: asList<Movie>(moviesVal),
+      songs: asList<Song>(songsVal).map(s => ({ ...s, kind: "song" as const })),
+    };
+    // Songs are not in Firebase yet on this branch: fill from local private/catalog.json when present
+    // so host setup can select Songs during local playtesting with Firebase auth still enabled.
+    if (!catalog.songs.length) {
+      const localCat = await localPrivateCatalog();
+      if (localCat?.songs.length) catalog.songs = localCat.songs;
+    }
+    if (!catalog.movies.length && !catalog.songs.length) {
+      throw new Error("The catalog is empty. Import private/catalog.json at /catalog in Firebase.");
+    }
+    return catalog;
   },
   async host() {
     const { D, auth, db } = await fb();

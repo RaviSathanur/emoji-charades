@@ -31,14 +31,15 @@ Realtime Database → **Data** tab → hover the root → **+** → name `allowe
 
 Add one child per host. Only you (the project owner, via the console) can edit this list; the rules block everyone else.
 
-## 5b. Import the movie list (host-only)
-The movies and notes are not in the repo. They live in `private/` (gitignored) and in the database under `/catalog`.
-1. Run `node tools/build-catalog.cjs` to create `private/catalog.json`.
+## 5b. Import the catalog (host-only)
+Movies, songs, and notes are not in the repo. They live in `private/` (gitignored) and in the database under `/catalog` (`movies` and `songs`).
+1. Run `node tools/build-catalog.cjs` (or `npm run catalog`) to create `private/catalog.json`.
 2. Realtime Database → **Data** tab → add a child of the root named `catalog` with value `true` (first time only).
 3. Click `catalog` so that it is the node being viewed, then **⋮ → Import JSON** → choose `private/catalog.json`.
    **Do not import at the root:** an import replaces everything under the current node, including `allowedHosts`.
 
-To change movies later: edit `private/movies.js` / `private/whys.js`, then repeat steps 1 and 3.
+To change content later: edit `private/movies.js` / `private/whys.js` and/or `private/songs.js` / `private/song-whys.js`, then repeat steps 1 and 3.
+Song clip hints: prefer a local intro file via `clip` (starts at 0:00 under `private/clips/`). Optional `deezerId` is a fallback only — Deezer’s free preview usually starts mid-song (the hook), which can give the answer away. Preview URLs are fetched at play time and are not stored in Firebase.
 Keep your own backup of `private/`, since git does not track it.
 
 ## 6. Authorise your website domain
