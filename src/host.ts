@@ -99,7 +99,7 @@ export async function startHost(movies: Movie[], transport: Transport) {
     const inds = selInds(), diff = +select("diff").value, need = +select("rounds").value;
     const n = movies.filter(x => inds.includes(x.industry) && x.diff <= diff).length, ok = n >= need;
     $("warn").textContent = ok ? `${n} movies in the pool.` : `Only ${n} movies match, need ${need}. Pick more industries/difficulty or fewer movies.`;
-    $("warn").style.color = ok ? "#9be3b0" : "";
+    $("warn").style.color = ok ? "var(--ok)" : "";
     return ok;
   }
   for (const id of ["diff", "inds", "rounds"]) $(id).addEventListener("change", updateWarn);

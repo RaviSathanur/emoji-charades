@@ -75,6 +75,19 @@ it("runs a round and escapes player names", () => {
   expect(published.at(-1)).toMatchObject({ phase: "result", winner: 0, hints: [] });
 });
 
+it("waits for the host to reveal the answer after time runs out", () => {
+  vi.useFakeTimers();
+  try {
+    click("start"); click("startBtn");
+    vi.advanceTimersByTime(90_000);
+    expect(el("timeLeft").textContent).toContain("Time's up");
+    expect(el("ctlPlay").classList.contains("hidden")).toBe(false);
+    expect(published.at(-1)).toMatchObject({ phase: "playing", title: "" });
+    click("nobodyBtn");
+    expect(published.at(-1)).toMatchObject({ phase: "result", winner: -1, title: el("title").textContent });
+  } finally { vi.useRealTimers(); }
+});
+
 it("creates a fresh game with a new code, without signing in again", async () => {
   const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
   click("createGameBtn");

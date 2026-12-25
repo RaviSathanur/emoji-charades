@@ -1,87 +1,119 @@
 // @vitest-environment jsdom
-// Host sign-in: Safari on iPhones blocks popups, so phones use a redirect, and a blocked
-// desktop popup falls back to a redirect too.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Player, PublicState } from "../src/types";
 
+type User = { email: string; isAnonymous: boolean; uid: string };
 const fake = vi.hoisted(() => ({
-  popup: vi.fn(),
-  redirect: vi.fn(async () => {}),
-  params: vi.fn(),
-  user: null as null | { email: string; isAnonymous: boolean; uid: string },
+  popup: vi.fn(), redirect: vi.fn(async () => {}), params: vi.fn(), signOut: vi.fn(async () => {}),
+  user: null as null | User,
+  db: {} as Record<string, unknown>, // path -> value
 }));
 
 vi.mock("firebase/app", () => ({ initializeApp: () => ({}) }));
 vi.mock("firebase/auth", () => {
-  const auth = {
-    get currentUser() { return fake.user; },
-    authStateReady: async () => {},
-  };
+  const auth = { get currentUser() { return fake.user; }, authStateReady: async () => {} };
   return {
     getAuth: () => auth,
-    GoogleAuthProvider: class { setCustomParameters(p: Record<string, string>) { fake.params(p); } },
+    GoogleAuthProvider: class { setCustomParameters(p: unknown) { fake.params(p); } },
     getRedirectResult: async () => null,
-    signInWithPopup: (_auth: unknown, _provider: unknown) => fake.popup(),
-    signInWithRedirect: (_auth: unknown, _provider: unknown) => fake.redirect(),
+    signInWithPopup: () => fake.popup(),
+    signInWithRedirect: () => fake.redirect(),
     signInAnonymously: async () => ({ user: { uid: "anon" } }),
-    signOut: async () => {},
+    signOut: fake.signOut,
   };
 });
-vi.mock("firebase/database", () => ({
-  getDatabase: () => ({}),
-  ref: () => ({}),
-  get: async () => ({ val: () => true, exists: () => true }),
-  set: async () => {},
-  onValue: () => {},
-  remove: async () => {},
-}));
+vi.mock("firebase/database", () => {
+  const snap = (path: string) => ({ val: () => fake.db[path] ?? null, exists: () => path in fake.db });
+  return {
+    getDatabase: () => ({}),
+    ref: (_: unknown, path: string) => path,
+    get: async (path: string) => snap(path),
+    set: async (path: string, value: unknown) => { fake.db[path] = value; },
+    onValue: (path: string, cb: (s: unknown) => void) => cb(snap(path)),
+    remove: async (path: string) => { for (const k of Object.keys(fake.db)) if (k.startsWith(path)) delete fake.db[k]; },
+  };
+});
 
-import { transport } from "../src/transport";
+import { local, transport } from "../src/transport";
 
-const setUA = (ua: string) => Object.defineProperty(navigator, "userAgent", { value: ua, configurable: true });
-const DESKTOP = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15";
-const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15";
+const HOST: User = { email: "Jane.Doe@example.com", isAnonymous: false, uid: "u1" };
 
 beforeEach(() => {
-  fake.popup.mockReset();
-  fake.redirect.mockClear();
+  fake.popup.mockReset(); fake.redirect.mockClear(); fake.params.mockClear(); fake.signOut.mockClear();
   fake.user = null;
-  setUA(DESKTOP);
-  Object.defineProperty(navigator, "maxTouchPoints", { value: 0, configurable: true });
+  fake.db = { "allowedHosts/jane,doe@example,com": true };
 });
 
 describe("host sign-in", () => {
-  it("uses the popup on desktop", async () => {
-    fake.popup.mockResolvedValue({ user: { email: "host@example.com" } });
-    await expect(transport.hostSignIn()).resolves.toBe("host@example.com");
+  it("opens the popup within the tap itself (Safari) and shows the account picker", async () => {
+    await transport.resumeHostSignIn?.(); // Firebase has loaded
+    fake.popup.mockResolvedValue({ user: HOST });
+    const result = transport.hostSignIn();
+    expect(fake.popup).toHaveBeenCalledTimes(1); // before anything is awaited
+    await expect(result).resolves.toBe(HOST.email);
     expect(fake.params).toHaveBeenCalledWith({ prompt: "select_account" });
-    expect(fake.popup).toHaveBeenCalledTimes(1);
     expect(fake.redirect).not.toHaveBeenCalled();
   });
-
   it("falls back to a redirect when the popup is blocked", async () => {
     fake.popup.mockRejectedValue(Object.assign(new Error("blocked"), { code: "auth/popup-blocked" }));
     await expect(transport.hostSignIn()).rejects.toThrow(/redirecting/i);
     expect(fake.redirect).toHaveBeenCalledTimes(1);
   });
-
-  it("uses a popup on iPhone too (synchronously, so Safari allows it)", async () => {
-    setUA(IPHONE);
-    fake.popup.mockResolvedValue({ user: { email: "host@example.com" } });
-    await expect(transport.hostSignIn()).resolves.toBe("host@example.com");
-    expect(fake.popup).toHaveBeenCalledTimes(1);
-    expect(fake.redirect).not.toHaveBeenCalled();
-  });
-
-  it("resumes an existing or redirect sign-in on page load", async () => {
-    fake.user = { email: "host@example.com", isAnonymous: false, uid: "u1" };
-    await expect(transport.resumeHostSignIn?.()).resolves.toBe("host@example.com");
-    expect(fake.popup).not.toHaveBeenCalled();
-    expect(fake.redirect).not.toHaveBeenCalled();
-  });
-
-  it("does not redirect for other popup errors", async () => {
+  it("does not redirect when the host closes the popup", async () => {
     fake.popup.mockRejectedValue(Object.assign(new Error("closed"), { code: "auth/popup-closed-by-user" }));
     await expect(transport.hostSignIn()).rejects.toThrow("closed");
     expect(fake.redirect).not.toHaveBeenCalled();
   });
+  it("signs out an account that is not on the list, so another can be picked", async () => {
+    fake.popup.mockResolvedValue({ user: { ...HOST, email: "stranger@example.com" } });
+    await expect(transport.hostSignIn()).rejects.toThrow("not an authorised host");
+    expect(fake.signOut).toHaveBeenCalled();
+  });
+  it("resumes a host on page load, but not an anonymous player", async () => {
+    await expect(transport.resumeHostSignIn?.()).resolves.toBeNull();
+    fake.user = { ...HOST, isAnonymous: true };
+    await expect(transport.resumeHostSignIn?.()).resolves.toBeNull();
+    fake.user = HOST;
+    await expect(transport.resumeHostSignIn?.()).resolves.toBe(HOST.email);
+    expect(fake.popup).not.toHaveBeenCalled();
+  });
+});
+
+describe("online game", () => {
+  it("connects a player to the host's game, then closes it", async () => {
+    fake.user = HOST;
+    const host = await transport.host();
+    expect(host.pin).toMatch(/^[A-HJ-NP-Z2-9]{4}$/);
+    await host.publish({ phase: "idle", names: ["A", "B"] });
+
+    fake.user = null;
+    const player = await transport.player(host.pin.toLowerCase());
+    let seen: PublicState | undefined;
+    player.onState(s => { seen = s; });
+    expect(seen).toEqual({ phase: "idle", names: ["A", "B"] });
+    await player.join({ name: "Zed", team: 1 });
+    expect(fake.db[`games/${host.pin}/players/anon`]).toEqual({ name: "Zed", team: 1 });
+
+    await host.close();
+    await expect(transport.player(host.pin)).rejects.toThrow("Game not found");
+  });
+  it("rejects a badly formed code", async () => {
+    await expect(transport.player("A1")).rejects.toThrow("4 letters/numbers");
+  });
+  it("loads the movies, and says so when there are none", async () => {
+    await expect(transport.catalog()).rejects.toThrow("empty");
+    fake.db["catalog/movies"] = [{ title: "Sample Film" }];
+    await expect(transport.catalog()).resolves.toHaveLength(1);
+  });
+});
+
+it("local mode connects a host and a player in the same browser", async () => {
+  const host = await local.host();
+  let players: Player[] = [];
+  host.onPlayers(list => { players = list; });
+  await host.publish({ phase: "idle", names: ["A"] });
+  const player = await local.player(host.pin);
+  await player.join({ name: "Zed", team: 0 });
+  await vi.waitFor(() => expect(players).toMatchObject([{ name: "Zed", team: 0 }]));
+  player.close(); await host.close();
 });

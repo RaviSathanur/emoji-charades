@@ -34,6 +34,30 @@ describe("ending a round", () => {
     expect(pub()).toMatchObject({ phase: "result", winner: -1, scores: [0, 0] });
     expect(pub().title).toMatch(/^Sample Film/);
   });
+  it("still accepts a hint and an award after time runs out", () => {
+    const { e, pub } = start();
+    e.startRound(); vi.advanceTimersByTime(60_000);
+    e.nextHint(); e.award(0);
+    expect(pub()).toMatchObject({ phase: "result", winner: 0, won: 5 });
+  });
+  it("restarts the clock when the host adds time after it ran out", () => {
+    const { e, pub } = start();
+    e.startRound(); vi.advanceTimersByTime(60_000);
+    e.applySettings({ secs: 90 }); vi.advanceTimersByTime(10_000);
+    expect(pub()).toMatchObject({ phase: "playing", secs: 90, elapsed: 70 });
+  });
+  it("runs at normal speed when time is changed mid-round", () => {
+    const { e, pub } = start();
+    e.startRound(); vi.advanceTimersByTime(10_000);
+    e.applySettings({ secs: 90 }); vi.advanceTimersByTime(10_000);
+    expect(pub().elapsed).toBe(20);
+  });
+  it("auto hints never include the answer at timeout", () => {
+    const { e, pub, snap } = start({ auto: true });
+    e.startRound(); vi.advanceTimersByTime(60_000);
+    expect(pub().hints).toHaveLength(5);
+    expect(JSON.stringify(pub())).not.toContain(snap().title);
+  });
   it("cannot award the same round twice", () => {
     const { e, pub } = start();
     e.startRound(); e.award(0); e.award(0);

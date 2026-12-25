@@ -3,14 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Emoji Charades – Join</title>
+<title>Emoji Charades – Guess the movie from the emojis</title>
+<meta name="description" content="A party game for teams: guess the movie from the emojis.">
+<link rel="icon" type="image/svg+xml" href="./src/icon.svg">
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
 <main>
   <!-- JOIN: step 1 PIN -->
   <section id="joinPin" class="screen active">
-    <h1>🎬 Emoji Charades</h1>
+    <div class="brand">
+      <img src="./src/icon.svg" alt="" width="72" height="72">
+      <h1>Emoji <span>Charades</span></h1>
+    </div>
     <p class="sub">Guess the movie from the emojis!</p>
     <div class="joinCard">
       <label>Game code <input id="pin" maxlength="4" placeholder="4 letters/numbers" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.3em;text-align:center"></label>
@@ -80,7 +85,10 @@
     <ol id="board" class="list"></ol>
   </section>
 </main>
-<footer id="version" class="version"></footer>
+<footer class="version">
+  <div>© 2026 Ravi Sathanur. All rights reserved.</div>
+  <div id="version"></div>
+</footer>
 
 
 <script type="module" src="./src/game.ts"></script>

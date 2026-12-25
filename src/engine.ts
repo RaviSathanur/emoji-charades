@@ -160,6 +160,10 @@ export function createEngine(movies: Movie[], onChange: () => void = () => {}) {
     if (m.secs) {
       const min = g.phase === "playing" ? g.elapsed + 5 : 10; // never cut a running round off instantly
       g.secs = Math.min(600, Math.max(min, Math.round(m.secs)));
+      if (g.phase === "playing" && g.elapsed < g.secs) { // also restarts a clock that had run out
+        clearInterval(g.timer);
+        g.timer = setInterval(() => tick(g), 1000);
+      }
     }
     onChange();
   }
