@@ -7,8 +7,14 @@ export function joinLink(href: string, pin: string) {
   return u.href;
 }
 
-/** TinyURL blocks calls from other sites' scripts, so this is opened in a tab, where it shows the short link. */
-export const tinyUrlPage = (link: string) => "https://tinyurl.com/api-create.php?url=" + encodeURIComponent(link);
+// Permanent TinyURL of the live site. TinyURL passes ?pin=... through, so it works for every game and
+// nothing has to be requested (TinyURL blocks calls from other sites' scripts).
+const LIVE_SITE = "https://ravisathanur.github.io/emoji-charades/";
+const LIVE_TINY = "https://tinyurl.com/23a29qjm";
+
+/** Short join link, or null when not on the live site (e.g. localhost). */
+export const shortLink = (href: string, pin: string) =>
+  siteUrl(href) === LIVE_SITE ? `${LIVE_TINY}?pin=${encodeURIComponent(pin)}` : null;
 
 export const normPin = (p: string | null | undefined) => (p ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 

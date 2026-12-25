@@ -2,7 +2,7 @@
 // why-notes) and publishes only the REDACTED public state to players/TV through the transport.
 import { $, button, errorText, esc, input, select } from "./dom";
 import { createEngine } from "./engine";
-import { copyFrom, joinLink, siteUrl, tinyUrlPage } from "./share";
+import { copyFrom, joinLink, shortLink, siteUrl } from "./share";
 import type { HostSession, HostState, Lobby, Movie, Player, Transport } from "./types";
 
 const INDS = ["Bollywood", "Hollywood", "Tollywood", "Kollywood", "Mollywood", "Sandalwood"];
@@ -26,22 +26,24 @@ export async function startHost(movies: Movie[], transport: Transport) {
   link.onclick = () => link.select();
   $("joinUrl").textContent = siteUrl(location.href);
   $("modeTag").textContent = transport.mode === "firebase" ? "secure online mode" : "local dev mode (same browser only)";
+  const fullLink = () => joinLink(location.href, session.pin);
+  const defaultLink = () => shortLink(location.href, session.pin) ?? fullLink();
   function showSession() {
-    link.value = joinLink(location.href, session.pin);
+    link.value = defaultLink();
+    $("copyFullBtn").classList.toggle("hidden", link.value === fullLink());
     $("pin").textContent = session.pin;
     $("shareMsg").textContent = "";
   }
   function wireSession() {
     session.onPlayers(list => { players = list; renderPlayers(); });
   }
-  button("copyLinkBtn").onclick = async () => {
+  const copyLink = async (url: string) => {
+    link.value = url;
     const ok = await copyFrom(link);
     $("shareMsg").textContent = ok ? "✅ Link copied!" : "Copying is blocked here. The link is selected: press Ctrl+C.";
   };
-  button("tinyBtn").onclick = () => {
-    window.open(tinyUrlPage(link.value), "_blank", "noopener");
-    $("shareMsg").textContent = "The short link opens in a new tab. Copy it from there.";
-  };
+  button("copyLinkBtn").onclick = () => copyLink(defaultLink());
+  button("copyFullBtn").onclick = () => copyLink(fullLink()); // backup if TinyURL is down
   // Fresh game, new code — replaces the old session in place, so no reload and no sign-in again.
   const createBtn = button("createGameBtn");
   createBtn.onclick = async () => {

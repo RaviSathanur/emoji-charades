@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-// @vitest-environment-options {"url":"https://example.github.io/emoji-charades/host"}
+// @vitest-environment-options {"url":"https://ravisathanur.github.io/emoji-charades/host"}
 import { beforeEach, expect, it, vi } from "vitest";
 import { startHost } from "../src/host";
+import { shortLink } from "../src/share";
 import type { PublicState, Transport } from "../src/types";
 import { loadPage, movies } from "./fixtures";
 
-const LINK = "https://example.github.io/emoji-charades/?pin=AB23";
+const LINK = "https://tinyurl.com/23a29qjm?pin=AB23";
+const FULL = "https://ravisathanur.github.io/emoji-charades/?pin=AB23";
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const click = (id: string) => el(id).click();
 const clipboard = (writeText: (s: string) => Promise<void>) =>
@@ -37,7 +39,7 @@ beforeEach(async () => {
   await startHost(movies, transport);
 });
 
-it("copies a player link, even when the page is opened as /host", async () => {
+it("copies the short link by default, even when the page is opened as /host", async () => {
   const write = vi.fn(async () => {});
   clipboard(write);
   click("copyLinkBtn");
@@ -53,10 +55,15 @@ it("selects the link when the browser blocks copying", async () => {
   expect(f.value.slice(f.selectionStart!, f.selectionEnd!)).toBe(LINK);
 });
 
-it("opens the short link in a new tab", () => {
-  const open = vi.spyOn(window, "open").mockReturnValue(null);
-  click("tinyBtn");
-  expect(open.mock.calls[0]![0]).toBe("https://tinyurl.com/api-create.php?url=" + encodeURIComponent(LINK));
+it("can copy the full link instead, then the short one again", async () => {
+  const write = vi.fn(async (_: string) => {});
+  clipboard(write);
+  click("copyFullBtn"); click("copyLinkBtn");
+  await vi.waitFor(() => expect(write.mock.calls).toEqual([[FULL], [LINK]]));
+});
+
+it("has no short link away from the live site", () => {
+  expect(shortLink("http://localhost:4173/host.html", "AB23")).toBeNull();
 });
 
 it("runs a round and escapes player names", () => {
@@ -77,7 +84,7 @@ it("creates a fresh game with a new code, without signing in again", async () =>
   await vi.waitFor(() => expect(el("pin").textContent).toBe("CD45"));
   expect(hostCalls).toBe(2);
   expect(closed).toEqual(["AB23"]);
-  expect(el<HTMLInputElement>("shareUrl").value).toBe("https://example.github.io/emoji-charades/?pin=CD45");
+  expect(el<HTMLInputElement>("shareUrl").value).toBe("https://tinyurl.com/23a29qjm?pin=CD45");
   expect(el("setup").classList.contains("hidden")).toBe(false);
   expect(el("panel").classList.contains("hidden")).toBe(true);
   expect(published.at(-1)).toMatchObject({ phase: "idle" });
