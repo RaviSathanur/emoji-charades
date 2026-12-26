@@ -1,8 +1,10 @@
 // Spotify Connect control for music-mode intros. Nothing is downloaded or recorded: the host's Spotify
 // app (any device, incl. iPhone) plays the real track from 0:00 and we pause it after INTRO_SECS.
 // Auth: Authorization Code + PKCE (no client secret). Needs Spotify Premium on the host account.
-// Register every page URL you host from (e.g. http://127.0.0.1:5173/host.html and the published
-// https://…/host.html) as a Redirect URI in the Spotify developer dashboard. Note: not "localhost".
+// Register EVERY redirect URI you host from in the Spotify developer dashboard (exact match):
+//   http://127.0.0.1:5173/host.html
+//   https://ravisathanur.github.io/emoji-charades/host.html
+// Note: Spotify rejects "localhost" — use 127.0.0.1 for local, https for production.
 export const SPOTIFY_CLIENT_ID = "3d17db1f83664023be8966dfe5a345fd";
 export const INTRO_SECS = 30;
 
@@ -20,7 +22,12 @@ export class SpotifyError extends Error {
   constructor(message: string, readonly status = 0) { super(message); }
 }
 
-export const redirectUri = () => location.origin + location.pathname;
+/** Canonical host-panel URL for Spotify (matches dashboard entries even if opened as /host). */
+export function redirectUri(): string {
+  let path = location.pathname.replace(/\/+$/, "") || "/";
+  if (path.endsWith("/host")) path += ".html";
+  return location.origin + path;
+}
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const randomString = (n: number) => b64url(crypto.getRandomValues(new Uint8Array(n)));

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildHints, createEngine, maskTitle } from "../src/engine";
-import type { GameConfig, HostState, PublicGame, Song } from "../src/types";
-import { catalog, movies, songs } from "./fixtures";
+import type { GameConfig, HostState, PublicGame } from "../src/types";
+import { catalog, songs } from "./fixtures";
 
 const movieCfg = (cfg: Partial<GameConfig> = {}): GameConfig => ({
   kind: "movie", names: ["A", "B"], secs: 60, rounds: 2, diff: 3,
@@ -130,25 +130,14 @@ describe("songs mode", () => {
     expect(snap().title).toMatch(/^Sample Song/);
     expect(snap().kind).toBe("song");
   });
-  it("includes an audio hint when deezerId is set", () => {
-    const withDeezer = songs.find(s => s.deezerId && !s.clip)!;
-    const hints = buildHints(withDeezer, { hard: false });
-    expect(hints.some(h => h.type === "audio" && h.source.kind === "deezer")).toBe(true);
-  });
-  it("prefers a local intro clip over Deezer", () => {
-    const both: Song = { ...songs[0]!, deezerId: 99, clip: "private/clips/intro.mp3" };
-    const hints = buildHints(both, { hard: false });
-    const audio = hints.find(h => h.type === "audio");
-    expect(audio).toMatchObject({ type: "audio", source: { kind: "url", url: "private/clips/intro.mp3" } });
-  });
   it("gives every song a host-only Spotify hint that carries no title", () => {
-    const plain: Song = { ...songs[2]!, deezerId: undefined, clip: undefined };
+    const plain = songs[2]!;
     const audio = buildHints(plain, { hard: false }).filter(h => h.type === "audio");
     expect(audio).toEqual([{ type: "audio", source: { kind: "spotify" }, label: "Play intro", spotify: true }]);
     expect(JSON.stringify(audio)).not.toContain(plain.title);
   });
-  it("never publishes Spotify-only hints or the spotify flag to players", () => {
-    const plain: Song = { ...songs[2]!, deezerId: undefined, clip: undefined };
+  it("never publishes Spotify hints to players", () => {
+    const plain = songs[2]!;
     const e = createEngine({ movies: [], songs: [plain] });
     e.newGame(songCfg({ genres: [plain.genre], decades: [plain.decade], rounds: 1, diff: 3 }));
     e.startRound();
@@ -156,19 +145,6 @@ describe("songs mode", () => {
     const hints = (e.pub() as PublicGame).hints ?? [];
     expect(hints.some(h => h.type === "audio")).toBe(false);
     expect(JSON.stringify(e.pub())).not.toContain("spotify");
-  });
-  it("publishes typed audio hints to players", () => {
-    const only = movies.slice(0, 0);
-    const pack = { movies: only, songs: [songs.find(s => s.deezerId)!] };
-    const e = createEngine(pack);
-    e.newGame(songCfg({
-      genres: [pack.songs[0]!.genre], decades: [pack.songs[0]!.decade], rounds: 1, diff: 3,
-    }));
-    e.startRound();
-    for (let i = 0; i < 10; i++) e.nextHint();
-    const audio = (e.pub() as PublicGame).hints?.find(h => h.type === "audio");
-    expect(audio).toMatchObject({ type: "audio", source: { kind: "deezer", id: pack.songs[0]!.deezerId } });
-    expect(audio).not.toHaveProperty("spotify");
   });
   it("does not start a song game without enough matching songs", () => {
     expect(startSong({ genres: ["Bollywood"], decades: ["70s"], rounds: 5 }).e.active).toBe(false);

@@ -24,8 +24,6 @@ export const songs: Song[] = Array.from({ length: 12 }, (_, i) => ({
   artist: "Some Artist",
   hook: "Something catchy happens.",
   why: "one|two|three",
-  ...(i % 3 === 0 ? { deezerId: 1000 + i } : {}),
-  ...(i === 1 ? { clip: "tests/fixtures/beep.mp3" } : {}),
 }));
 
 export const catalog: Catalog = { movies, songs };

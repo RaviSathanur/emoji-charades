@@ -23,9 +23,6 @@ export interface Song {
   artist: string;
   hook: string; // short paraphrase; must not contain title words
   why: string;
-  deezerId?: number;
-  clip?: string; // locally served clip, e.g. clips/foo.mp3 (from private/clips)
-  clipFrom?: "start" | "preview"; // start = begins at 0:00; preview = public 30s preview, usually mid-song
 }
 
 export type Card = Movie | Song;
@@ -35,10 +32,8 @@ export interface Catalog {
   songs: Song[];
 }
 
-export type AudioSource =
-  | { kind: "deezer"; id: number }
-  | { kind: "url"; url: string; from?: "start" | "preview" }
-  | { kind: "spotify" }; // host-only: played via Spotify Connect (see spotify.ts), never sent to players
+/** Host-only: played via Spotify Connect (see spotify.ts); never sent to players. */
+export type AudioSource = { kind: "spotify" };
 
 export type Hint =
   | { type: "text"; text: string }

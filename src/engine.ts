@@ -60,18 +60,9 @@ export function maskTitle(title: string) {
   }).join(" ")).join("   ");
 }
 
-export function clipSource(c: Song): Extract<Hint, { type: "audio" }> {
-  const base = fileOrPreview(c);
-  // spotify:true lets the host page play the real intro via Spotify Connect; the title never rides in the hint.
-  return base ? { ...base, spotify: true } : { type: "audio", source: { kind: "spotify" }, label: "Play intro", spotify: true };
-}
-
-function fileOrPreview(c: Song): Extract<Hint, { type: "audio" }> | null {
-  // Prefer a local intro file (starts at 0:00). Deezer's 30s MP3 usually starts mid-song (the hook),
-  // which often gives the answer away — keep it only as a fallback.
-  if (c.clip) return { type: "audio", source: { kind: "url", url: c.clip, from: c.clipFrom ?? "start" }, label: c.clipFrom === "preview" ? "Play clip" : "Play intro" };
-  if (c.deezerId) return { type: "audio", source: { kind: "deezer", id: c.deezerId }, label: "Play clip" };
-  return null;
+/** Host-only Spotify intro; the title never rides in the hint. */
+export function clipSource(_c: Song): Extract<Hint, { type: "audio" }> {
+  return { type: "audio", source: { kind: "spotify" }, label: "Play intro", spotify: true };
 }
 
 export function buildHints(c: Card, opts: { skipIndustry?: boolean; skipGenre?: boolean; skipDecade?: boolean; hard: boolean }): Hint[] {
@@ -137,12 +128,9 @@ export function createEngine(catalog: Catalog, onChange: () => void = () => {}) 
     };
   }
 
-  /** Players cannot use the host's Spotify: drop Spotify-only hints and strip the flag from the rest. */
+  /** Players cannot use the host's Spotify: audio intros stay on the host panel only. */
   function forPlayers(h: Hint): Hint[] {
-    if (h.type !== "audio" || !h.spotify) return [h];
-    if (h.source.kind === "spotify") return [];
-    const { spotify: _s, ...rest } = h;
-    return [rest];
+    return h.type === "audio" ? [] : [h];
   }
 
   function pub(): PublicState {

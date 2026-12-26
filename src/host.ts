@@ -216,7 +216,7 @@ export async function startHost(catalog: Catalog, transport: Transport) {
       s.phase === "ready" ? `Difficulty change swaps this ${noun(k)} now.` : `Difficulty change applies from the next ${noun(k)}.`,
       "Seconds change applies right away.",
       s.auto ? "" : "Hints: manual – the timer only limits the guessing time.",
-      k === "song" ? "Intro plays on the Spotify device you picked (30s from 0:00); without Spotify it falls back to local clips/previews on this device." : "",
+      k === "song" ? "Intro plays on the Spotify device you picked (30s from 0:00)." : "",
     ].filter(Boolean).join(" ");
     $("title").textContent = s.title;
     $("why").innerHTML = s.emojis.map((e, i) => `<li><span>${esc(e)}</span> ${esc(s.why[i] ?? "")}</li>`).join("");

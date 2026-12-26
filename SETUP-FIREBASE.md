@@ -39,12 +39,21 @@ Movies, songs, and notes are not in the repo. They live in `private/` (gitignore
    **Do not import at the root:** an import replaces everything under the current node, including `allowedHosts`.
 
 To change content later: edit `private/movies.js` / `private/whys.js` and/or `private/songs.js` / `private/song-whys.js`, then repeat steps 1 and 3.
-Song clip hints: prefer a local intro file via `clip` (starts at 0:00 under `private/clips/`). Optional `deezerId` is a fallback only — Deezer’s free preview usually starts mid-song (the hook), which can give the answer away. Preview URLs are fetched at play time and are not stored in Firebase.
-Keep your own backup of `private/`, since git does not track it.
+Song intros play via Spotify Connect on the host panel (Premium required). Keep your own backup of `private/`, since git does not track it.
+
+## 5c. Spotify Redirect URIs (song intros)
+In the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) → your app → **Settings** → **Redirect URIs**, add **exactly**:
+- `http://127.0.0.1:5173/host.html` (local `npm run dev`)
+- `https://ravisathanur.github.io/emoji-charades/host.html` (GitHub Pages)
+
+Do not use `localhost`. Until the app leaves Development mode, add each host Google/Spotify account under **User Management**.
 
 ## 6. Authorise your website domain
-Authentication → Settings → **Authorized domains** → Add `YOUR-GITHUB-USERNAME.github.io`
-(`localhost` is already allowed for testing).
+Authentication → Settings → **Authorized domains** → Add:
+- `YOUR-GITHUB-USERNAME.github.io` (production)
+- `127.0.0.1` (local host panel — required for Spotify; `localhost` alone is not enough)
+
+(`localhost` is already allowed; Firebase treats `127.0.0.1` as a separate domain.)
 
 ## 7. Publish on GitHub Pages
 1. Repo **Settings -> Pages -> Source: GitHub Actions** (one time only).
