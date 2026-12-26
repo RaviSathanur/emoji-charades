@@ -37,6 +37,17 @@
     <div id="roster" class="roster"></div>
   </div>
 
+  <div id="spotifyBar" class="pinBar">
+    <div>🎧 Spotify intros <span id="spStatus" class="sub small"></span></div>
+    <div class="row shareRow">
+      <button class="ghost small" id="spConnect" type="button">Connect Spotify</button>
+      <select id="spDevice" class="hidden" aria-label="Spotify device"></select>
+      <button class="ghost small hidden" id="spRefresh" type="button">↻ Devices</button>
+      <button class="ghost small hidden" id="spDisconnect" type="button">Disconnect</button>
+    </div>
+    <div id="spMsg" class="sub small"></div>
+  </div>
+
   <!-- SETUP (shown when no game is running) -->
   <section id="setup" class="hidden">
     <h2>Teams</h2>

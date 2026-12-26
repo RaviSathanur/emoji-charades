@@ -1,9 +1,24 @@
 import { esc } from "./dom";
 import { resolveClipUrl } from "./deezer";
+import { INTRO_SECS, SpotifyError, getDevice, isConnected, isIntroPlaying, playIntro, stopIntro } from "./spotify";
 import type { AudioSource, Hint } from "./types";
 
 /** Max seconds to play so a mid-song Deezer hook does not run the full giveaway preview. */
 export const CLIP_PLAY_SECS = 12;
+/** Clips that genuinely start at 0:00 (trimmed to 30s) may play in full. */
+export const INTRO_PLAY_SECS = 30;
+
+/** Host-page context so a Spotify-capable hint knows which song to play (never stored in the hint). */
+export interface ClipContext { spotify?: { title: string; artist: string } }
+
+/** Spotify beats a public preview, but a local file that really starts at 0:00 still wins (works offline). */
+function spotifyWins(s: AudioSource, flagged: boolean): boolean {
+  return flagged && isConnected() && !!getDevice() && !(s.kind === "url" && s.from !== "preview");
+}
+
+function capFor(s: AudioSource): number {
+  return s.kind === "url" && s.from !== "preview" ? INTRO_PLAY_SECS : CLIP_PLAY_SECS;
+}
 
 function asHint(h: Hint | string): Hint {
   return typeof h === "string" ? { type: "text", text: h } : h;
@@ -28,11 +43,17 @@ export function renderHintsHtml(hints: Array<Hint | string>, classFor?: (i: numb
     const attr = cls ? ` class="${cls}"` : "";
     if (h.type === "text") return `<li${attr}>${esc(h.text)}</li>`;
     const payload = esc(JSON.stringify(h.source));
-    const deezer = h.source.kind === "deezer";
-    const via = deezer
-      ? `<span class="clipMeta sub small"> Deezer preview (often mid-song) · first ${CLIP_PLAY_SECS}s</span>`
-      : `<span class="clipMeta sub small"> Intro from start · first ${CLIP_PLAY_SECS}s</span>`;
-    return `<li${attr}><span class="clipControls" data-clip="${payload}">`
+    const viaSpotify = spotifyWins(h.source, !!h.spotify);
+    const cap = viaSpotify ? INTRO_SECS : capFor(h.source);
+    const intro = h.source.kind === "url" && h.source.from !== "preview";
+    const via = viaSpotify
+      ? `<span class="clipMeta sub small"> Intro from start via Spotify · first ${cap}s</span>`
+      : h.source.kind === "spotify"
+      ? `<span class="clipMeta sub small"> Connect Spotify (top of page) to play the intro</span>`
+      : intro
+      ? `<span class="clipMeta sub small"> Intro from start · first ${cap}s</span>`
+      : `<span class="clipMeta sub small"> Preview (often mid-song) · first ${cap}s</span>`;
+    return `<li${attr}><span class="clipControls" data-clip="${payload}"${h.spotify ? ' data-spotify="1"' : ""}>`
       + `<button type="button" class="ghost small clipPlay">▶ Play</button>`
       + `<button type="button" class="ghost small clipPause" disabled>⏸ Pause</button>`
       + `</span>${via}</li>`;
@@ -46,7 +67,7 @@ function setPlaying(playBtn: HTMLButtonElement, pauseBtn: HTMLButtonElement, pla
   playBtn.textContent = "▶ Play";
 }
 
-export function wireClipButtons(root: ParentNode): void {
+export function wireClipButtons(root: ParentNode, ctx: ClipContext = {}): void {
   const audio = getClipAudio();
 
   root.querySelectorAll<HTMLElement>("span.clipControls").forEach(box => {
@@ -56,20 +77,24 @@ export function wireClipButtons(root: ParentNode): void {
     const pauseBtn = box.querySelector<HTMLButtonElement>("button.clipPause")!;
     let stopTimer: ReturnType<typeof setTimeout> | undefined;
     let loadedUrl: string | null = null;
+    let cap = CLIP_PLAY_SECS;
 
     const clearStop = () => { if (stopTimer !== undefined) { clearTimeout(stopTimer); stopTimer = undefined; } };
 
     const stopAtCap = () => {
       clearStop();
-      const left = Math.max(0, CLIP_PLAY_SECS - audio.currentTime) * 1000;
+      const left = Math.max(0, cap - audio.currentTime) * 1000;
       stopTimer = setTimeout(() => {
         audio.pause();
         setPlaying(playBtn, pauseBtn, false);
       }, left);
     };
 
+    if (isIntroPlaying()) pauseBtn.disabled = false; // survives the host re-rendering every tick
+
     pauseBtn.onclick = () => {
       clearStop();
+      void stopIntro();
       audio.pause();
       setPlaying(playBtn, pauseBtn, false);
     };
@@ -85,6 +110,28 @@ export function wireClipButtons(root: ParentNode): void {
         return;
       }
 
+      if (source.kind === "spotify" && !spotifyWins(source, true)) {
+        playBtn.textContent = isConnected() ? "Pick a device" : "Connect Spotify";
+        return;
+      }
+      if (spotifyWins(source, box.dataset.spotify === "1") && ctx.spotify) {
+        playBtn.disabled = true;
+        playBtn.textContent = "Loading…";
+        clearStop();
+        audio.pause();
+        try {
+          await playIntro(ctx.spotify.title, ctx.spotify.artist, getDevice()!);
+          setPlaying(playBtn, pauseBtn, true);
+        } catch (e) {
+          playBtn.disabled = false;
+          playBtn.textContent = "▶ Play";
+          playBtn.title = e instanceof SpotifyError ? e.message : "Spotify playback failed";
+          const meta = box.parentElement?.querySelector(".clipMeta");
+          if (meta) meta.textContent = " " + playBtn.title;
+        }
+        return;
+      }
+      cap = capFor(source);
       playBtn.disabled = true;
       playBtn.textContent = "Loading…";
       const url = await resolveClipUrl(source);
@@ -99,6 +146,7 @@ export function wireClipButtons(root: ParentNode): void {
         loadedUrl = url;
       }
       clearStop();
+      void stopIntro();
       audio.pause();
       audio.currentTime = 0;
 

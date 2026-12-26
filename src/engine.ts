@@ -60,10 +60,16 @@ export function maskTitle(title: string) {
   }).join(" ")).join("   ");
 }
 
-export function clipSource(c: Song): Hint | null {
+export function clipSource(c: Song): Extract<Hint, { type: "audio" }> {
+  const base = fileOrPreview(c);
+  // spotify:true lets the host page play the real intro via Spotify Connect; the title never rides in the hint.
+  return base ? { ...base, spotify: true } : { type: "audio", source: { kind: "spotify" }, label: "Play intro", spotify: true };
+}
+
+function fileOrPreview(c: Song): Extract<Hint, { type: "audio" }> | null {
   // Prefer a local intro file (starts at 0:00). Deezer's 30s MP3 usually starts mid-song (the hook),
   // which often gives the answer away — keep it only as a fallback.
-  if (c.clip) return { type: "audio", source: { kind: "url", url: c.clip }, label: "Play intro" };
+  if (c.clip) return { type: "audio", source: { kind: "url", url: c.clip, from: c.clipFrom ?? "start" }, label: c.clipFrom === "preview" ? "Play clip" : "Play intro" };
   if (c.deezerId) return { type: "audio", source: { kind: "deezer", id: c.deezerId }, label: "Play clip" };
   return null;
 }
@@ -78,7 +84,7 @@ export function buildHints(c: Card, opts: { skipIndustry?: boolean; skipGenre?: 
       text(`Artist: ${c.artist}`),
     ]);
     const clip = clipSource(c);
-    mid = [...info, ...(clip ? [clip] : []), text(`Hook: ${c.hook}`)];
+    mid = [...info, clip, text(`Hook: ${c.hook}`)];
   } else {
     const m = c as Movie;
     mid = [
@@ -131,6 +137,14 @@ export function createEngine(catalog: Catalog, onChange: () => void = () => {}) 
     };
   }
 
+  /** Players cannot use the host's Spotify: drop Spotify-only hints and strip the flag from the rest. */
+  function forPlayers(h: Hint): Hint[] {
+    if (h.type !== "audio" || !h.spotify) return [h];
+    if (h.source.kind === "spotify") return [];
+    const { spotify: _s, ...rest } = h;
+    return [rest];
+  }
+
   function pub(): PublicState {
     const g = game;
     if (!g) return { phase: "idle" };
@@ -142,7 +156,7 @@ export function createEngine(catalog: Catalog, onChange: () => void = () => {}) 
       emojis: ready ? [] : g.curHard
         ? emojiHints.map(h => (h.type === "text" ? h.text : ""))
         : g.card.emojis,
-      hints: ready ? [] : g.hints.slice(g.nEmoji, Math.max(g.nEmoji, g.shown)),
+      hints: ready ? [] : g.hints.slice(g.nEmoji, Math.max(g.nEmoji, g.shown)).flatMap(forPlayers),
       winner: g.winner ?? -1, won: g.won,
       title: g.phase === "result" ? g.card.title : "",
     };

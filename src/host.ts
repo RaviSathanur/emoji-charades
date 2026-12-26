@@ -3,6 +3,7 @@
 import { $, button, errorText, esc, input, select } from "./dom";
 import { createEngine } from "./engine";
 import { renderHintsHtml, wireClipButtons } from "./hints-ui";
+import { initSpotifyPanel } from "./spotify-ui";
 import { copyFrom, joinLink, shortLink, siteUrl } from "./share";
 import type { CardKind, Catalog, HostSession, HostState, Lobby, Player, Transport } from "./types";
 
@@ -25,6 +26,8 @@ export async function startHost(catalog: Catalog, transport: Transport) {
   const engine = createEngine(catalog, () => { render(engine.snap()); publish(); });
   const teamNames = () => teams.map((n, i) => n.trim() || DEFAULT_NAMES[i]!);
   const publish = () => void session.publish(engine.active ? engine.pub() : { phase: "idle", names: teamNames() });
+
+  void initSpotifyPanel();
 
   // ---------- session + sharing ----------
   const link = input("shareUrl");
@@ -213,13 +216,14 @@ export async function startHost(catalog: Catalog, transport: Transport) {
       s.phase === "ready" ? `Difficulty change swaps this ${noun(k)} now.` : `Difficulty change applies from the next ${noun(k)}.`,
       "Seconds change applies right away.",
       s.auto ? "" : "Hints: manual – the timer only limits the guessing time.",
-      k === "song" ? "Clip play uses this device’s speakers. Prefer local intro clips (private/clips); Deezer previews often start mid-song." : "",
+      k === "song" ? "Intro plays on the Spotify device you picked (30s from 0:00); without Spotify it falls back to local clips/previews on this device." : "",
     ].filter(Boolean).join(" ");
     $("title").textContent = s.title;
     $("why").innerHTML = s.emojis.map((e, i) => `<li><span>${esc(e)}</span> ${esc(s.why[i] ?? "")}</li>`).join("");
     const mid = s.hints.slice(s.nEmoji);
     $("hints").innerHTML = renderHintsHtml(mid, (i) => (i + s.nEmoji < s.shown ? "on" : "off"));
-    wireClipButtons($("hints"));
+    const song = k === "song" ? catalog.songs.find(x => x.title === s.title) : undefined;
+    wireClipButtons($("hints"), song ? { spotify: { title: song.title, artist: song.artist } } : {});
     $("hintBtn").textContent = `💡 Give next hint (${Math.min(s.shown, s.hints.length - 1)}/${s.hints.length - 1} given)`;
 
     $("ctlReady").classList.toggle("hidden", s.phase !== "ready");

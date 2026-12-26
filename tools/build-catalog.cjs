@@ -32,6 +32,19 @@ const songs = checkWhys(SONGS, SONG_WHYS, "song", ["title", "genre", "decade", "
   kind: "song",
 }));
 
+// Link clips cached by tools/clips.cjs (private/clips/manifest.json) unless a song sets its own `clip`.
+const clipDir = path.join(dir, "clips");
+const clipManifest = fs.existsSync(path.join(clipDir, "manifest.json"))
+  ? JSON.parse(fs.readFileSync(path.join(clipDir, "manifest.json"), "utf8")) : {};
+const slugOf = t => t.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+for (const song of songs) {
+  const e = clipManifest[slugOf(song.title)];
+  if (!song.clip && e && fs.existsSync(path.join(clipDir, e.file))) {
+    song.clip = `clips/${e.file}`;
+    song.clipFrom = e.from;
+  }
+}
+
 for (const song of songs) {
   if (!song.deezerId && !song.clip) {
     console.warn(`Warning: ${song.title} has no deezerId or clip (text-only hints).`);

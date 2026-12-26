@@ -3,7 +3,10 @@
 //  - local dev mode (no Firebase config): a light client-side password gate (NOT real security).
 import { $, button, errorText, input, showVersion } from "./dom";
 import { startHost } from "./host";
+import { completeLogin } from "./spotify";
 import { transport } from "./transport";
+
+void completeLogin(); // finish a Spotify redirect (?code=…) right away; the panel reads the result
 
 const say = (text: string) => { $("gateMsg").textContent = text; };
 

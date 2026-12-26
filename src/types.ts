@@ -24,7 +24,8 @@ export interface Song {
   hook: string; // short paraphrase; must not contain title words
   why: string;
   deezerId?: number;
-  clip?: string; // local path fallback, e.g. private/clips/foo.mp3
+  clip?: string; // locally served clip, e.g. clips/foo.mp3 (from private/clips)
+  clipFrom?: "start" | "preview"; // start = begins at 0:00; preview = public 30s preview, usually mid-song
 }
 
 export type Card = Movie | Song;
@@ -36,11 +37,12 @@ export interface Catalog {
 
 export type AudioSource =
   | { kind: "deezer"; id: number }
-  | { kind: "url"; url: string };
+  | { kind: "url"; url: string; from?: "start" | "preview" }
+  | { kind: "spotify" }; // host-only: played via Spotify Connect (see spotify.ts), never sent to players
 
 export type Hint =
   | { type: "text"; text: string }
-  | { type: "audio"; source: AudioSource; label?: string };
+  | { type: "audio"; source: AudioSource; label?: string; spotify?: true };
 
 export interface GameConfig {
   kind: CardKind;
